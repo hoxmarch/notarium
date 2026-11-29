@@ -326,7 +326,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
             transform = { d ->
                 d.copy(chapters = d.chapters.map { c ->
                     if (c.id == chapId) {
-                        val updatedPages = (listOf(newPage) + c.pages).mapIndexed { i, p -> p.copy(order = i) }
+                        val updatedPages = insertPageRespectingPin(c.pages, newPage)
                         c.copy(pages = updatedPages, updatedAt = ts, dirty = true)
                     } else c
                 })
@@ -440,6 +440,34 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun togglePinPage(chapterId: String, pageId: String) {
+        val ts = nowIso()
+        var nowPinned = false
+        updateData(
+            transform = { d ->
+                d.copy(chapters = d.chapters.map { c ->
+                    if (c.id != chapterId) c else {
+                        val target = c.pages.firstOrNull { it.id == pageId } ?: return@map c
+                        nowPinned = !target.pinned
+                        val updatedList = c.pages.map { p ->
+                            when {
+                                p.id == pageId -> p.copy(pinned = nowPinned, updatedAt = ts, dirty = true)
+                                nowPinned && p.pinned -> p.copy(pinned = false, updatedAt = ts, dirty = true)
+                                else -> p
+                            }
+                        }
+                        val ordered = (updatedList.filter { it.pinned } + updatedList.filterNot { it.pinned })
+                            .mapIndexed { i, p -> p.copy(order = i) }
+                        c.copy(pages = ordered, updatedAt = ts, dirty = true)
+                    }
+                })
+            },
+            afterState = { st ->
+                st.copy(feedbackMessage = if (nowPinned) "Poznámka připnuta na první pozici." else "Poznámka odepnuta.")
+            }
+        )
+    }
+
     fun movePage(chapterId: String, pageId: String, delta: Int) {
         val ts = nowIso()
         updateData(transform = { d ->
@@ -448,7 +476,10 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                     val list = c.pages.toMutableList()
                     val idx = list.indexOfFirst { it.id == pageId }
                     val target = idx + delta
-                    if (idx == -1 || target !in list.indices) c else {
+                    val hasPinnedFirst = list.firstOrNull()?.pinned == true
+                    if (idx == -1 || target !in list.indices) c
+                    else if (list[idx].pinned || (hasPinnedFirst && target == 0)) c
+                    else {
                         val moved = list.removeAt(idx)
                         list.add(target, moved)
                         c.copy(
@@ -475,6 +506,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                 TodoItem(UUID.randomUUID().toString(), t.text, t.done, i, ts, true)
             },
             order = 0,
+            pinned = false,
             updatedAt = ts,
             dirty = true
         )
@@ -482,7 +514,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
             transform = { d ->
                 d.copy(chapters = d.chapters.map { c ->
                     if (c.id == targetChapterId) {
-                        val nextPages = (listOf(cloned) + c.pages).mapIndexed { i, p -> p.copy(order = i) }
+                        val nextPages = insertPageRespectingPin(c.pages, cloned)
                         c.copy(pages = nextPages, updatedAt = ts, dirty = true)
                     } else c
                 })
@@ -762,6 +794,18 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    private fun insertPageRespectingPin(existing: List<Page>, newPage: Page): List<Page> {
+        val pinned = existing.filter { it.pinned }
+        val unpinned = existing.filterNot { it.pinned }
+        val inserted = if (newPage.pinned && pinned.isEmpty()) {
+            listOf(newPage) + unpinned
+        } else {
+            val sanitized = if (newPage.pinned && pinned.isNotEmpty()) newPage.copy(pinned = false) else newPage
+            pinned + listOf(sanitized) + unpinned
+        }
+        return inserted.mapIndexed { i, p -> p.copy(order = i) }
+    }
+
     private fun restoreWrappedPageInto(data: NotariumData, entry: WrappedPage, ts: String): NotariumData {
         val restoredPage = entry.page.copy(updatedAt = ts, dirty = true)
         val existingIdx = data.chapters.indexOfFirst { it.id == entry.originalChapterId }
@@ -771,7 +815,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         return if (existingIdx >= 0) {
             data.copy(chapters = data.chapters.mapIndexed { idx, c ->
                 if (idx != existingIdx) c else {
-                    val nextPages = (listOf(restoredPage) + c.pages).mapIndexed { i, p -> p.copy(order = i) }
+                    val nextPages = insertPageRespectingPin(c.pages, restoredPage)
                     c.copy(pages = nextPages, updatedAt = ts, dirty = true)
                 }
             })

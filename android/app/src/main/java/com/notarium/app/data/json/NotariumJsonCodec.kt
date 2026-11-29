@@ -85,6 +85,7 @@ object NotariumJsonCodec {
         obj.put("type", p.type.wireValue)
         obj.put("content", p.content)
         obj.put("order", order)
+        obj.put("pinned", p.pinned)
         obj.put("updatedAt", p.updatedAt)
         obj.put("dirty", p.dirty)
         val todosArr = JSONArray()
@@ -177,6 +178,7 @@ object NotariumJsonCodec {
             content = obj.optString("content", ""),
             todos = todos,
             order = obj.optInt("order", defaultOrder),
+            pinned = obj.optBoolean("pinned", false),
             updatedAt = validIso(obj.optString("updatedAt", ""), fallbackIso),
             dirty = obj.optBoolean("dirty", false)
         )

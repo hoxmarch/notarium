@@ -37,6 +37,7 @@ data class PageEntity(
     val type: String,
     val content: String,
     val orderIndex: Int,
+    val pinned: Boolean = false,
     val bucket: String,
     val statusTimestamp: String?,
     val updatedAt: String,

@@ -1,6 +1,7 @@
 package com.notarium.app.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,9 +52,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -185,6 +190,19 @@ fun NotariumApp(viewModel: NotariumViewModel) {
             }
         }
 
+        BackHandler(
+            enabled = showNewChapterBox || uiState.screen != AppScreen.CHAPTERS
+        ) {
+            if (showNewChapterBox) {
+                newChapterTitle = ""
+                showNewChapterBox = false
+            } else if (uiState.screen == AppScreen.EDITOR || uiState.screen == AppScreen.PAGES) {
+                viewModel.navigateBack()
+            } else {
+                viewModel.navigateTo(AppScreen.CHAPTERS)
+            }
+        }
+
         Scaffold(
             containerColor = palette.cream,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -192,6 +210,7 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                 NotariumTopBar(
                     uiState = uiState,
                     onBack = { viewModel.navigateBack() },
+                    onTogglePinPage = { cid, pid -> viewModel.togglePinPage(cid, pid) },
                     onOpenChapterMenu = { id -> sheetTarget = SheetTarget.ChapterMenu(id) },
                     onOpenPageMenu = { cid, pid -> sheetTarget = SheetTarget.PageMenu(cid, pid) }
                 )
@@ -412,15 +431,25 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                         val idx = chap?.pages?.indexOfFirst { it.id == target.pageId } ?: -1
                         val page = chap?.pages?.getOrNull(idx)
                         if (chap != null && page != null) {
+                            val hasPinnedFirst = chap.pages.firstOrNull()?.pinned == true
                             BottomSheetContent(
                                 title = page.title.ifBlank { "Bez názvu" },
                                 subtitle = "Kapitola: ${chap.title}",
                                 onClose = { sheetTarget = null }
                             ) {
                                 SheetActionItem(
+                                    icon = if (page.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                    label = if (page.pinned) "Odepnout z první pozice" else "Připnout navrch (Pin up)",
+                                    accent = true,
+                                    onClick = {
+                                        sheetTarget = null
+                                        viewModel.togglePinPage(chap.id, page.id)
+                                    }
+                                )
+                                SheetActionItem(
                                     icon = Icons.Default.ArrowUpward,
                                     label = "Posunout výše",
-                                    enabled = idx > 0,
+                                    enabled = !page.pinned && idx > (if (hasPinnedFirst) 1 else 0),
                                     onClick = {
                                         sheetTarget = null
                                         viewModel.movePage(chap.id, page.id, -1)
@@ -429,7 +458,7 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                                 SheetActionItem(
                                     icon = Icons.Default.ArrowDownward,
                                     label = "Posunout níže",
-                                    enabled = idx < chap.pages.lastIndex,
+                                    enabled = !page.pinned && idx < chap.pages.lastIndex,
                                     onClick = {
                                         sheetTarget = null
                                         viewModel.movePage(chap.id, page.id, 1)
@@ -582,6 +611,7 @@ fun NotariumApp(viewModel: NotariumViewModel) {
 private fun NotariumTopBar(
     uiState: NotariumUiState,
     onBack: () -> Unit,
+    onTogglePinPage: (String, String) -> Unit,
     onOpenChapterMenu: (String) -> Unit,
     onOpenPageMenu: (String, String) -> Unit
 ) {
@@ -680,11 +710,25 @@ private fun NotariumTopBar(
                     Icon(Icons.Default.MoreVert, contentDescription = "Možnosti kapitoly", tint = palette.textMuted)
                 }
             } else if (uiState.screen == AppScreen.EDITOR && uiState.activeChapter != null && uiState.activePage != null) {
-                IconButton(
-                    onClick = { onOpenPageMenu(uiState.activeChapter!!.id, uiState.activePage!!.id) },
-                    modifier = Modifier.testTag("top_bar_more")
-                ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Možnosti stránky", tint = palette.textMuted)
+                val activePage = uiState.activePage!!
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onTogglePinPage(uiState.activeChapter!!.id, activePage.id) },
+                        modifier = Modifier.testTag("top_bar_pin_btn")
+                    ) {
+                        Icon(
+                            imageVector = if (activePage.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (activePage.pinned) "Odepnout poznámku" else "Připnout poznámku navrch",
+                            tint = if (activePage.pinned) palette.accent else palette.textMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onOpenPageMenu(uiState.activeChapter!!.id, activePage.id) },
+                        modifier = Modifier.testTag("top_bar_more")
+                    ) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Možnosti stránky", tint = palette.textMuted)
+                    }
                 }
             }
         }
@@ -1115,8 +1159,11 @@ private fun PagesScreen(
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = palette.surface,
-                border = BorderStroke(1.dp, palette.sand),
+                color = if (page.pinned) palette.beige else palette.surface,
+                border = BorderStroke(
+                    width = if (page.pinned) 1.5.dp else 1.dp,
+                    color = if (page.pinned) palette.accent.copy(alpha = 0.6f) else palette.sand
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
@@ -1128,15 +1175,31 @@ private fun PagesScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = page.title.ifBlank { "Bez názvu" },
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
-                        )
+                        ) {
+                            if (page.pinned) {
+                                Icon(
+                                    imageVector = Icons.Filled.PushPin,
+                                    contentDescription = "Připnuto navrch",
+                                    tint = palette.accent,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .testTag("pinned_badge_${page.title}")
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = page.title.ifBlank { "Bez názvu" },
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (page.type == PageType.TODO) {
                                 Text(
@@ -1201,8 +1264,9 @@ private fun EditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp)
     ) {
         // Přepínač Čistý text vs. Seznam úkolů
         Row(
@@ -1305,7 +1369,11 @@ private fun EditorScreen(
                 ),
                 cursorBrush = SolidColor(palette.accent),
                 decorationBox = { inner ->
-                    Box(modifier = Modifier.fillMaxWidth().height(380.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 320.dp)
+                    ) {
                         if (page.content.isEmpty()) {
                             Text(
                                 "Začněte psát svou poznámku...",

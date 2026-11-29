@@ -179,4 +179,37 @@ class NotariumSyncTest {
         assertTrue(VaultConfig.isValidRepo("hoxmarch/vault-notarium"))
         assertFalse(VaultConfig.isValidRepo("invalid-repo"))
     }
+
+    @Test
+    fun pinUpSyncPreservesPinnedFlagAndEnforcesSinglePinnedFirstPerChapter() {
+        val t1 = "2026-11-29T10:00:00Z"
+        val t2 = "2026-11-29T12:00:00Z"
+
+        val local = NotariumData(
+            updatedAt = t2,
+            chapters = listOf(
+                Chapter(
+                    id = "c1",
+                    title = "Čtenářský deník",
+                    order = 0,
+                    updatedAt = t2,
+                    pages = listOf(
+                        Page(id = "p-old-pin", title = "2025", pinned = true, order = 0, updatedAt = t1),
+                        Page(id = "p-new-pin", title = "2026", pinned = true, order = 1, updatedAt = t2)
+                    )
+                )
+            )
+        )
+        val encoded = NotariumJsonCodec.encode(local)
+        val decoded = NotariumJsonCodec.decode(encoded)
+        assertTrue(decoded.chapters[0].pages[1].pinned)
+
+        val merged = NotariumMerger.merge(local, decoded)
+        val pages = merged.chapters[0].pages
+        assertEquals("p-new-pin", pages[0].id)
+        assertTrue("Novější připnutá stránka musí zůstat připnutá na 1. pozici", pages[0].pinned)
+        assertEquals(0, pages[0].order)
+        assertFalse("Starší připnutá stránka musí být automaticky odepnuta", pages[1].pinned)
+        assertEquals(1, pages[1].order)
+    }
 }

@@ -56,6 +56,7 @@ data class Page(
     val content: String = "",
     val todos: List<TodoItem> = emptyList(),
     val order: Int = 0,
+    val pinned: Boolean = false,
     val updatedAt: String = Instant.now().toString(),
     val dirty: Boolean = false
 )

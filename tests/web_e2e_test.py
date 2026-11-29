@@ -348,6 +348,16 @@ def run_tests():
         pages_after = cdp.eval_js("return Array.from(document.querySelectorAll('#pageList .page-card-title')).map(x => x.textContent.trim());")
         assert pages_after[1] == "E2E Poznámka", f"Řazení stránek selhalo: {pages_after}"
 
+        # Pin up: připnout 'E2E Poznámka' -> přesune se na index 0 s příznakem .pinned; nová stránka se vloží až na index 1
+        cdp.eval_js("document.getElementById('pinPageBtn').click();")
+        pinned_order = cdp.eval_js("return Array.from(document.querySelectorAll('#pageList .page-card')).map(c => ({ title: c.querySelector('.page-card-title').textContent.trim(), pinned: c.classList.contains('pinned') }));")
+        assert pinned_order[0]["title"] == "E2E Poznámka" and pinned_order[0]["pinned"] is True, f"Pin up selhal: {pinned_order}"
+        assert pinned_order[1]["pinned"] is False, f"V kapitole smí být připnutá jen 1 poznámka: {pinned_order}"
+        # Odepnout zpět, aby navazující testy pokračovaly s očekávaným stavem
+        cdp.eval_js("document.getElementById('pinPageBtn').click();")
+        unpinned_check = cdp.eval_js("return document.querySelectorAll('#pageList .page-card.pinned').length;")
+        assert unpinned_check == 0, "Odepnutí poznámky selhalo"
+
         cdp.eval_js("document.getElementById('modeTodoBtn').click();")
         todo_count_1 = cdp.eval_js("return document.querySelectorAll('#todoItemsList .todo-row').length;")
         assert todo_count_1 == 2, f"Konverze textu na To-Do selhala: {todo_count_1}"
@@ -522,6 +532,10 @@ def run_tests():
         )
         print("[PASS] 7. Bez Google Drive / Mock Drive / Reset a offline perzistence v IndexedDB ověřena")
 
+        # Připnout poznámku v Offline IndexedDB Kapitole a ověřit, že Pin up přežije E2EE sync i obnovu na novém zařízení
+        cdp.eval_js("document.getElementById('pinPageBtn').click();")
+        assert cdp.eval_js("return document.querySelectorAll('#pageList .page-card.pinned').length === 1;"), "Pin up před E2EE syncem selhal"
+
         # 8. E2EE GitHub trezor: šifrovaný upload, kontrola absence plaintextu na serveru, trvalé přihlášení a obnova na novém zařízení
         api_base = f"http://127.0.0.1:{port}/mock-github"
         mock_token = "test_github_pat_notarium_123"
@@ -602,7 +616,13 @@ def run_tests():
             timeout=8.0,
             msg="Stažené a rozšifrované poznámky se neobnovily na novém zařízení",
         )
-        print("[PASS] 8. E2EE GitHub trezor (AES-256-GCM), trvalé přihlášení, odmítnutí chybného hesla a obnova na novém zařízení")
+        restored_pin_ok = cdp.eval_js("""
+            const chaps = window.__NOTARIUM__.getState().chapters;
+            const c = chaps.find(x => x.title === 'Offline IndexedDB Kapitola');
+            return Boolean(c && c.pages[0] && c.pages[0].pinned === true);
+        """)
+        assert restored_pin_ok, "Připnutá poznámka (Pin up) se nesynchronizovala přes E2EE trezor!"
+        print("[PASS] 8. E2EE GitHub trezor (AES-256-GCM), Pin up sync, trvalé přihlášení, odmítnutí chybného hesla a obnova")
         print("\nVŠECHNY WEBOVÉ E2E TESTY PROŠLY ÚSPĚŠNĚ!")
 
     finally:

@@ -566,6 +566,25 @@
             border-color: var(--accent-ring);
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         }
+        .page-card.pinned {
+            background: var(--bg-beige);
+            border-color: var(--accent-ring);
+        }
+        .page-card.pinned.active {
+            background: var(--bg-surface);
+            border-color: var(--accent-primary);
+        }
+        .pin-indicator {
+            display: inline-flex;
+            align-items: center;
+            color: var(--accent-primary);
+            flex-shrink: 0;
+        }
+        .toolbar-btn.pinned-active {
+            background: var(--accent-soft);
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
         .page-card.drag-over {
             box-shadow: 0 0 0 2px var(--accent-primary);
         }
@@ -1471,6 +1490,12 @@
 
                 <div class="toolbar-actions">
                     <span id="lastEditedLabel" class="last-edited">Upraveno: Právě teď</span>
+                    <button id="pinPageBtn" type="button" class="toolbar-btn accent" title="Připnout poznámku na první pozici">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3l5 5-4 4v5l-3-3-6 6-1-1 6-6-3-3h5l1-7z"/>
+                        </svg>
+                        <span id="pinPageBtnLabel" class="toolbar-btn-label">Připnout</span>
+                    </button>
                     <button id="copyPageBtn" type="button" class="toolbar-btn accent" title="Zkopírovat stránku do vybrané kapitoly">
                         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
@@ -1885,8 +1910,27 @@ py -m http.server 8765 --bind localhost</pre>
                 && (s.deletedIds?.length || 0) === 0;
         }
 
+        function normalizeChapterPages(pages) {
+            if (!Array.isArray(pages) || pages.length === 0) return [];
+            let pinnedWinnerId = null;
+            let pinnedWinnerTime = -1;
+            pages.forEach(p => {
+                if (p && p.pinned) {
+                    const t = parseTimestampMs(p.updatedAt);
+                    if (pinnedWinnerId === null || t >= pinnedWinnerTime) {
+                        pinnedWinnerId = p.id;
+                        pinnedWinnerTime = t;
+                    }
+                }
+            });
+            const normalized = pages.map(p => ({ ...p, pinned: Boolean(pinnedWinnerId && p.id === pinnedWinnerId) }));
+            const pinned = normalized.filter(p => p.pinned);
+            const unpinned = normalized.filter(p => !p.pinned);
+            return [...pinned, ...unpinned].map((p, idx) => ({ ...p, order: idx }));
+        }
+
         /**
-         * Normalizace datového objektu (zajistí UUID, ISO updatedAt, order, dirty u každé položky)
+         * Normalizace datového objektu (zajistí UUID, ISO updatedAt, order, pinned, dirty u každé položky)
          */
         function normalizeState(raw) {
             if (!raw || !Array.isArray(raw.chapters)) return createEmptyData();
@@ -1907,6 +1951,7 @@ py -m http.server 8765 --bind localhost</pre>
                 content: typeof p.content === 'string' ? p.content : '',
                 todos: Array.isArray(p.todos) ? p.todos.map(normTodo) : [],
                 order: typeof p.order === 'number' ? p.order : i,
+                pinned: Boolean(p.pinned),
                 updatedAt: parseTimestampMs(p.updatedAt) ? p.updatedAt : nowIso(),
                 dirty: Boolean(p.dirty)
             });
@@ -1919,7 +1964,7 @@ py -m http.server 8765 --bind localhost</pre>
                 dirty: Boolean(c.dirty),
                 ...(c.archivedAt ? { archivedAt: c.archivedAt } : {}),
                 ...(c.trashedAt ? { trashedAt: c.trashedAt } : {}),
-                pages: Array.isArray(c.pages) ? c.pages.map(normPage) : []
+                pages: normalizeChapterPages(Array.isArray(c.pages) ? c.pages.map(normPage) : [])
             });
 
             const normWrappedPage = (w) => {
@@ -1972,6 +2017,7 @@ py -m http.server 8765 --bind localhost</pre>
                     pages: c.pages.map((p, pi) => ({
                         ...p,
                         order: pi,
+                        pinned: Boolean(p.pinned),
                         todos: (p.todos || []).map((t, ti) => ({ ...t, order: ti }))
                     }))
                 })),
@@ -2537,9 +2583,11 @@ py -m http.server 8765 --bind localhost</pre>
 
                 if (isDeleted(cid, winner.chapter.updatedAt)) return;
 
-                const chapPages = (winningPagesByChapter.get(cid) || [])
-                    .sort((a, b) => a.order - b.order)
-                    .map((entry, idx) => ({ ...entry.page, order: idx }));
+                const chapPages = normalizeChapterPages(
+                    (winningPagesByChapter.get(cid) || [])
+                        .sort((a, b) => a.order - b.order)
+                        .map(entry => entry.page)
+                );
 
                 const cleanChap = {
                     ...winner.chapter,
@@ -2940,10 +2988,48 @@ py -m http.server 8765 --bind localhost</pre>
             renderAll();
         }
 
+        function insertPageRespectingPin(chapter, pageObj) {
+            const pinned = chapter.pages.filter(p => p.pinned);
+            const unpinned = chapter.pages.filter(p => !p.pinned);
+            if (pageObj.pinned && pinned.length === 0) {
+                chapter.pages = [pageObj, ...unpinned];
+            } else {
+                const sanitized = (pageObj.pinned && pinned.length > 0) ? { ...pageObj, pinned: false } : pageObj;
+                chapter.pages = [...pinned, sanitized, ...unpinned];
+            }
+            chapter.pages.forEach((p, idx) => { p.order = idx; });
+        }
+
+        function togglePinPage(chapterId, pageId) {
+            const chapter = state.chapters.find(c => c.id === chapterId);
+            if (!chapter) return;
+            const target = chapter.pages.find(p => p.id === pageId);
+            if (!target) return;
+            const ts = nowIso();
+            const nextPinned = !target.pinned;
+            chapter.pages.forEach(p => {
+                if (p.id === pageId) {
+                    p.pinned = nextPinned;
+                    p.updatedAt = ts;
+                    p.dirty = true;
+                } else if (nextPinned && p.pinned) {
+                    p.pinned = false;
+                    p.updatedAt = ts;
+                    p.dirty = true;
+                }
+            });
+            chapter.pages = normalizeChapterPages(chapter.pages);
+            touchChapter(chapter);
+            persistAndScheduleSync();
+            renderAll();
+        }
+
         function reorderPages(chapterId, fromIndex, toIndex) {
             const chapter = state.chapters.find(c => c.id === chapterId);
             if (!chapter) return;
             if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= chapter.pages.length || toIndex >= chapter.pages.length) return;
+            const hasPinnedFirst = Boolean(chapter.pages[0]?.pinned);
+            if (chapter.pages[fromIndex]?.pinned || (hasPinnedFirst && toIndex === 0)) return;
             const [moved] = chapter.pages.splice(fromIndex, 1);
             chapter.pages.splice(toIndex, 0, moved);
             chapter.pages.forEach((p, idx) => {
@@ -3016,12 +3102,12 @@ py -m http.server 8765 --bind localhost</pre>
                     dirty: true
                 })),
                 order: 0,
+                pinned: false,
                 updatedAt: ts,
                 dirty: true
             };
 
-            targetChapter.pages.unshift(clonedPage);
-            targetChapter.pages.forEach((p, idx) => { p.order = idx; });
+            insertPageRespectingPin(targetChapter, clonedPage);
             touchChapter(targetChapter);
 
             state.activeView = 'notes';
@@ -3051,8 +3137,7 @@ py -m http.server 8765 --bind localhost</pre>
             }
 
             const restoredPage = { ...wrappedEntry.page, updatedAt: ts, dirty: true };
-            targetChapter.pages.unshift(restoredPage);
-            targetChapter.pages.forEach((p, i) => { p.order = i; });
+            insertPageRespectingPin(targetChapter, restoredPage);
             touchChapter(targetChapter);
             return { chapterId: targetChapter.id, pageId: restoredPage.id };
         }
@@ -3248,14 +3333,18 @@ py -m http.server 8765 --bind localhost</pre>
                 return;
             }
 
+            const hasPinnedFirst = Boolean(chapter.pages[0]?.pinned);
+
             chapter.pages.forEach((page, index) => {
                 const isActive = page.id === state.activePageId;
+                const isPinned = Boolean(page.pinned);
                 const card = document.createElement('div');
-                card.draggable = true;
+                card.draggable = !isPinned;
                 card.dataset.pageId = page.id;
-                card.className = `page-card${isActive ? ' active' : ''}`;
+                card.className = `page-card${isActive ? ' active' : ''}${isPinned ? ' pinned' : ''}`;
 
                 card.addEventListener('dragstart', (e) => {
+                    if (isPinned) { e.preventDefault(); return; }
                     draggedPageIndex = index;
                     card.classList.add('dragging');
                     e.dataTransfer.effectAllowed = 'move';
@@ -3265,7 +3354,7 @@ py -m http.server 8765 --bind localhost</pre>
                     card.classList.remove('dragging');
                 });
                 card.addEventListener('dragover', (e) => {
-                    if (draggedPageIndex === null || draggedPageIndex === index) return;
+                    if (draggedPageIndex === null || draggedPageIndex === index || isPinned) return;
                     e.preventDefault();
                     card.classList.add('drag-over');
                 });
@@ -3273,7 +3362,7 @@ py -m http.server 8765 --bind localhost</pre>
                 card.addEventListener('drop', (e) => {
                     e.preventDefault();
                     card.classList.remove('drag-over');
-                    if (draggedPageIndex !== null && draggedPageIndex !== index) {
+                    if (draggedPageIndex !== null && draggedPageIndex !== index && !isPinned) {
                         reorderPages(chapter.id, draggedPageIndex, index);
                     }
                 });
@@ -3286,21 +3375,31 @@ py -m http.server 8765 --bind localhost</pre>
                     previewText = (page.content || '').trim() || 'Prázdná textová poznámka';
                 }
 
+                const canMoveUp = !isPinned && index > (hasPinnedFirst ? 1 : 0);
+                const canMoveDown = !isPinned && index < chapter.pages.length - 1;
+
                 card.innerHTML = `
                     <div class="page-card-top">
                         <div class="item-left">
-                            <span class="drag-grip" title="Přetáhnout pro změnu pořadí">
-                                <svg width="12" height="12" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm6-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg>
-                            </span>
+                            ${isPinned
+                                ? `<span class="pin-indicator" title="Připnuto na první pozici" data-testid="pinned-indicator">
+                                       <svg width="13" height="13" fill="currentColor" viewBox="0 0 24 24"><path d="M16 3l5 5-4 4v5l-3-3-6 6-1-1 6-6-3-3h5l1-7z"/></svg>
+                                   </span>`
+                                : `<span class="drag-grip" title="Přetáhnout pro změnu pořadí">
+                                       <svg width="12" height="12" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm6-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg>
+                                   </span>`}
                             <h3 class="page-card-title truncate">${escapeHtml(page.title || 'Bez názvu')}</h3>
                         </div>
                         <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
                             ${page.type === 'todo' ? `<span class="todo-badge">To-Do</span>` : ''}
                             <div class="item-actions">
-                                <button type="button" data-action="move-up" ${index === 0 ? 'disabled' : ''} title="Posunout výše" class="mini-btn">
+                                <button type="button" data-action="pin-page" title="${isPinned ? 'Odepnout z první pozice' : 'Připnout na první pozici'}" class="mini-btn accent">
+                                    <svg width="13" height="13" fill="${isPinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3l5 5-4 4v5l-3-3-6 6-1-1 6-6-3-3h5l1-7z"/></svg>
+                                </button>
+                                <button type="button" data-action="move-up" ${!canMoveUp ? 'disabled' : ''} title="Posunout výše" class="mini-btn">
                                     <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
                                 </button>
-                                <button type="button" data-action="move-down" ${index === chapter.pages.length - 1 ? 'disabled' : ''} title="Posunout níže" class="mini-btn">
+                                <button type="button" data-action="move-down" ${!canMoveDown ? 'disabled' : ''} title="Posunout níže" class="mini-btn">
                                     <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
                                 <button type="button" data-action="copy-page" title="Zkopírovat do vybrané kapitoly" class="mini-btn accent">
@@ -3318,6 +3417,7 @@ py -m http.server 8765 --bind localhost</pre>
                     <p class="page-card-snippet line-clamp-2">${escapeHtml(previewText)}</p>
                 `;
 
+                card.querySelector('[data-action="pin-page"]').addEventListener('click', (e) => { e.stopPropagation(); togglePinPage(chapter.id, page.id); });
                 card.querySelector('[data-action="move-up"]').addEventListener('click', (e) => { e.stopPropagation(); reorderPages(chapter.id, index, index - 1); });
                 card.querySelector('[data-action="move-down"]').addEventListener('click', (e) => { e.stopPropagation(); reorderPages(chapter.id, index, index + 1); });
                 card.querySelector('[data-action="copy-page"]').addEventListener('click', (e) => { e.stopPropagation(); openCopyPageModal(chapter.id, page.id); });
@@ -3407,6 +3507,14 @@ py -m http.server 8765 --bind localhost</pre>
             const titleInput = document.getElementById('pageTitleInput');
             if (document.activeElement !== titleInput) titleInput.value = page.title;
             document.getElementById('lastEditedLabel').textContent = `Upraveno: ${formatRelativeTime(page.updatedAt)}`;
+
+            const pinPageBtn = document.getElementById('pinPageBtn');
+            const pinPageBtnLabel = document.getElementById('pinPageBtnLabel');
+            if (pinPageBtn && pinPageBtnLabel) {
+                pinPageBtn.classList.toggle('pinned-active', Boolean(page.pinned));
+                pinPageBtnLabel.textContent = page.pinned ? 'Odepnout' : 'Připnout';
+                pinPageBtn.title = page.pinned ? 'Odepnout poznámku z první pozice' : 'Připnout poznámku na první pozici';
+            }
 
             const modeTextBtn = document.getElementById('modeTextBtn');
             const modeTodoBtn = document.getElementById('modeTodoBtn');
@@ -3713,12 +3821,12 @@ py -m http.server 8765 --bind localhost</pre>
                 content: '',
                 todos: [],
                 order: 0,
+                pinned: false,
                 updatedAt: ts,
                 dirty: true
             };
 
-            chapter.pages.unshift(newPage);
-            chapter.pages.forEach((p, idx) => { p.order = idx; });
+            insertPageRespectingPin(chapter, newPage);
             touchChapter(chapter);
             state.activeView = 'notes';
             state.activePageId = newPage.id;
@@ -4165,6 +4273,11 @@ py -m http.server 8765 --bind localhost</pre>
             document.getElementById('emptyNewPageBtn').addEventListener('click', createNewPage);
 
             // Akce aktivní stránky v toolbaru
+            document.getElementById('pinPageBtn').addEventListener('click', () => {
+                const c = getActiveChapter();
+                const p = getActivePage();
+                if (c && p) togglePinPage(c.id, p.id);
+            });
             document.getElementById('copyPageBtn').addEventListener('click', () => {
                 const c = getActiveChapter();
                 const p = getActivePage();

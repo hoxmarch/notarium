@@ -150,6 +150,7 @@ class NotariumRepository(context: Context) {
                 )
             },
             order = e.orderIndex,
+            pinned = e.pinned,
             updatedAt = e.updatedAt,
             dirty = e.dirty
         )
@@ -165,7 +166,9 @@ class NotariumRepository(context: Context) {
             trashedAt = if (e.bucket == ChapterBucket.TRASHED) e.statusTimestamp else null,
             updatedAt = e.updatedAt,
             dirty = e.dirty,
-            pages = (chapterPagesMap[e.id] ?: emptyList()).sortedBy { it.orderIndex }.map(::toPage)
+            pages = NotariumMerger.normalizeChapterPages(
+                (chapterPagesMap[e.id] ?: emptyList()).sortedBy { it.orderIndex }.map(::toPage)
+            )
         )
 
         val activeChapters = chapters.filter { it.bucket == ChapterBucket.ACTIVE }.map(::toChapter)
@@ -239,6 +242,7 @@ class NotariumRepository(context: Context) {
                             type = p.type.wireValue,
                             content = p.content,
                             orderIndex = pi,
+                            pinned = p.pinned,
                             bucket = PageBucket.CHAPTER,
                             statusTimestamp = null,
                             updatedAt = p.updatedAt,
@@ -280,6 +284,7 @@ class NotariumRepository(context: Context) {
                         type = p.type.wireValue,
                         content = p.content,
                         orderIndex = pi,
+                        pinned = p.pinned,
                         bucket = bucket,
                         statusTimestamp = if (bucket == PageBucket.ARCHIVED) w.archivedAt else w.trashedAt,
                         updatedAt = w.updatedAt,

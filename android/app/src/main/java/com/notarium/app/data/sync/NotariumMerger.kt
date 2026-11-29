@@ -120,9 +120,10 @@ object NotariumMerger {
 
             if (isDeleted(cid, parseIsoMillis(winner.chapter.updatedAt))) continue
 
-            val chapPages = (pagesByChapter[cid] ?: emptyList())
+            val rawPages = (pagesByChapter[cid] ?: emptyList())
                 .sortedBy { it.first }
-                .mapIndexed { idx, pair -> pair.second.copy(order = idx) }
+                .map { it.second }
+            val chapPages = normalizeChapterPages(rawPages)
 
             val cleanChap = winner.chapter.copy(dirty = false, pages = chapPages)
             when (winner.loc) {
@@ -151,10 +152,26 @@ object NotariumMerger {
         )
     }
 
+    fun normalizeChapterPages(pages: List<Page>): List<Page> {
+        if (pages.isEmpty()) return emptyList()
+        val pinnedWinnerId = pages
+            .filter { it.pinned }
+            .maxByOrNull { parseIsoMillis(it.updatedAt) }
+            ?.id
+
+        val normalized = pages.map { p ->
+            val shouldBePinned = p.id == pinnedWinnerId
+            if (p.pinned != shouldBePinned) p.copy(pinned = shouldBePinned) else p
+        }
+        val pinned = normalized.filter { it.pinned }
+        val unpinned = normalized.filterNot { it.pinned }
+        return (pinned + unpinned).mapIndexed { idx, p -> p.copy(order = idx) }
+    }
+
     fun clearDirty(data: NotariumData): NotariumData {
         fun cleanChap(c: Chapter) = c.copy(
             dirty = false,
-            pages = c.pages.mapIndexed { pi, p ->
+            pages = normalizeChapterPages(c.pages).mapIndexed { pi, p ->
                 p.copy(
                     order = pi,
                     dirty = false,
