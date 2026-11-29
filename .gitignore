@@ -1,0 +1,16 @@
+# Keystores, local credentials and local user data
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+notarium-data.json
+
+# Build outputs and IDE files
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/build/
+android/app/build/
+*.iml
+.DS_Store
+__pycache__/
