@@ -1,13 +1,8 @@
 package com.notarium.app.ui
 
-import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,6 +47,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
@@ -102,6 +98,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,7 +111,7 @@ import com.notarium.app.data.model.Page
 import com.notarium.app.data.model.PageType
 import com.notarium.app.data.model.SyncStatus
 import com.notarium.app.data.model.WrappedPage
-import com.notarium.app.data.sync.DriveConfig
+import com.notarium.app.data.sync.VaultConfig
 import com.notarium.app.ui.theme.LocalNotariumPalette
 import com.notarium.app.ui.theme.NotariumTheme
 import com.notarium.app.ui.theme.paletteFor
@@ -181,55 +178,6 @@ fun NotariumApp(viewModel: NotariumViewModel) {
             }
         }
 
-        val driveAuthLauncher = rememberLauncherForActivityResult(
-            ActivityResultContracts.StartIntentSenderForResult()
-        ) { result ->
-            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-                runCatching {
-                    val authResult = Identity.getAuthorizationClient(context)
-                        .getAuthorizationResultFromIntent(result.data)
-                    val token = authResult.accessToken
-                    if (!token.isNullOrBlank()) {
-                        viewModel.onGoogleDriveAuthorized(token)
-                    } else {
-                        viewModel.onGoogleDriveAuthError("Google nevrátil přístupový token.")
-                    }
-                }.onFailure { err ->
-                    viewModel.onGoogleDriveAuthError(err.localizedMessage ?: "Nepodařilo se zpracovat odpověď OAuth.")
-                }
-            } else {
-                viewModel.onGoogleDriveAuthError("Přihlášení k Google Drive bylo zrušeno.")
-            }
-        }
-
-        fun startGoogleDriveSignIn() {
-            val request = AuthorizationRequest.builder()
-                .setRequestedScopes(listOf(Scope(DriveConfig.SCOPE_DRIVE_FILE)))
-                .build()
-            Identity.getAuthorizationClient(context)
-                .authorize(request)
-                .addOnSuccessListener { authResult ->
-                    if (authResult.hasResolution()) {
-                        val pendingIntent = authResult.pendingIntent
-                        if (pendingIntent != null) {
-                            driveAuthLauncher.launch(IntentSenderRequest.Builder(pendingIntent).build())
-                        } else {
-                            viewModel.onGoogleDriveAuthError("Chybí autorizační dialog Google.")
-                        }
-                    } else {
-                        val token = authResult.accessToken
-                        if (!token.isNullOrBlank()) {
-                            viewModel.onGoogleDriveAuthorized(token)
-                        } else {
-                            viewModel.onGoogleDriveAuthError("Google nevrátil přístupový token.")
-                        }
-                    }
-                }
-                .addOnFailureListener { err ->
-                    viewModel.onGoogleDriveAuthError(err.localizedMessage ?: "Nepodařilo se zahájit přihlášení k Google Drive.")
-                }
-        }
-
         LaunchedEffect(uiState.feedbackMessage) {
             uiState.feedbackMessage?.let {
                 snackbarHostState.showSnackbar(it)
@@ -288,6 +236,7 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                         chapters = uiState.data.chapters,
                         syncStatus = uiState.syncStatus,
                         isEditingLocked = uiState.isEditingLocked,
+                        initialVaultRepo = uiState.vaultRepo,
                         syncMessage = uiState.syncMessage,
                         showNewChapterBox = showNewChapterBox,
                         newChapterTitle = newChapterTitle,
@@ -301,11 +250,13 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                             newChapterTitle = ""
                             showNewChapterBox = false
                         },
-                        onConnectGoogleDrive = { startGoogleDriveSignIn() },
+                        onConnectVault = { repo, token, passphrase ->
+                            viewModel.connectVault(repo, token, passphrase, rollbackOnFailure = true)
+                        },
                         onStartWithoutCloud = {
                             confirmState = ConfirmState(
                                 title = "Začít s novou prázdnou databází?",
-                                message = "Editace bude odemčena bez stažení zálohy. Pokud později připojíte Google Drive dříve, než vytvoříte poznámky, cloudová záloha bude i tak upřednostněna.",
+                                message = "Editace bude odemčena bez stažení zálohy. Pokud později připojíte šifrovaný GitHub trezor dříve, než vytvoříte poznámky, cloudová záloha bude i tak upřednostněna.",
                                 onConfirm = { viewModel.unlockWithoutCloud() }
                             )
                         },
@@ -373,8 +324,10 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                         feedback = exportImportFeedback,
                         onSelectTheme = { viewModel.selectTheme(it) },
                         onUiScaleChange = { viewModel.setUiScale(it) },
-                        onConnectGoogleDrive = { startGoogleDriveSignIn() },
-                        onDisconnectGoogleDrive = { viewModel.disconnectGoogleDrive() },
+                        onConnectVault = { repo, token, passphrase ->
+                            viewModel.connectVault(repo, token, passphrase, rollbackOnFailure = false)
+                        },
+                        onDisconnectVault = { viewModel.disconnectVault() },
                         onSyncNow = { viewModel.syncNow() },
                         onExportJson = {
                             val fileName = "notarium-zaloha-${LocalDate.now()}.json"
@@ -820,13 +773,14 @@ private fun ChaptersScreen(
     chapters: List<Chapter>,
     syncStatus: SyncStatus,
     isEditingLocked: Boolean,
+    initialVaultRepo: String,
     syncMessage: String?,
     showNewChapterBox: Boolean,
     newChapterTitle: String,
     onNewChapterTitleChange: (String) -> Unit,
     onCancelNewChapter: () -> Unit,
     onCreateChapter: () -> Unit,
-    onConnectGoogleDrive: () -> Unit,
+    onConnectVault: (String, String, String) -> Unit,
     onStartWithoutCloud: () -> Unit,
     onChapterClick: (String) -> Unit,
     onChapterMenuClick: (String) -> Unit
@@ -834,11 +788,15 @@ private fun ChaptersScreen(
     val palette = LocalNotariumPalette.current
 
     if (isEditingLocked) {
+        var gateRepo by remember(initialVaultRepo) { mutableStateOf(initialVaultRepo.ifBlank { VaultConfig.DEFAULT_REPO }) }
+        var gateToken by remember { mutableStateOf("") }
+        var gatePassphrase by remember { mutableStateOf("") }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -850,7 +808,7 @@ private fun ChaptersScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
@@ -861,31 +819,56 @@ private fun ChaptersScreen(
                             .background(palette.beige)
                     ) {
                         Icon(
-                            Icons.Default.Sync,
+                            Icons.Default.Lock,
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Text(
-                        text = "Nové zařízení – stáhněte cloudovou zálohu",
+                        text = "Nové zařízení – připojte šifrovaný trezor",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "Lokální databáze je prázdná. Aby nedošlo k přepsání poznámek na Google Drive, je editace a přidávání uzamčeno do stažení zálohy z cloudu.",
+                        text = "Lokální databáze je prázdná. Aby nedošlo k přepsání vaší zálohy na GitHubu, je editace uzamčena do stažení a rozšifrování trezoru (AES-256-GCM).",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = palette.textMuted
                     )
+                    OutlinedTextField(
+                        value = gateRepo,
+                        onValueChange = { gateRepo = it },
+                        singleLine = true,
+                        label = { Text("GitHub repozitář") },
+                        placeholder = { Text(VaultConfig.DEFAULT_REPO) },
+                        modifier = Modifier.fillMaxWidth().testTag("gate_repo_input")
+                    )
+                    OutlinedTextField(
+                        value = gateToken,
+                        onValueChange = { gateToken = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("GitHub Personal Access Token") },
+                        placeholder = { Text("github_pat_...") },
+                        modifier = Modifier.fillMaxWidth().testTag("gate_token_input")
+                    )
+                    OutlinedTextField(
+                        value = gatePassphrase,
+                        onValueChange = { gatePassphrase = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Šifrovací heslo (E2EE)") },
+                        modifier = Modifier.fillMaxWidth().testTag("gate_passphrase_input")
+                    )
                     Button(
-                        onClick = onConnectGoogleDrive,
+                        onClick = { onConnectVault(gateRepo, gateToken, gatePassphrase) },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("gate_connect_drive_btn")
+                        modifier = Modifier.fillMaxWidth().testTag("gate_connect_vault_btn")
                     ) {
-                        Text("Připojit Google Drive a stáhnout zálohu", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Připojit trezor a stáhnout zálohu", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = onStartWithoutCloud,
@@ -1669,8 +1652,8 @@ private fun SettingsScreen(
     feedback: String?,
     onSelectTheme: (NotariumThemeMode) -> Unit,
     onUiScaleChange: (Float) -> Unit,
-    onConnectGoogleDrive: () -> Unit,
-    onDisconnectGoogleDrive: () -> Unit,
+    onConnectVault: (String, String, String) -> Unit,
+    onDisconnectVault: () -> Unit,
     onSyncNow: () -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit
@@ -1678,6 +1661,9 @@ private fun SettingsScreen(
     val palette = LocalNotariumPalette.current
     var sliderScale by remember(uiState.uiScale) { mutableFloatStateOf(uiState.uiScale) }
     val scalePercent = (sliderScale * 100f).roundToInt()
+    var repoInput by remember(uiState.vaultRepo) { mutableStateOf(uiState.vaultRepo.ifBlank { VaultConfig.DEFAULT_REPO }) }
+    var tokenInput by remember(uiState.vaultToken) { mutableStateOf(uiState.vaultToken) }
+    var passphraseInput by remember(uiState.vaultPassphrase) { mutableStateOf(uiState.vaultPassphrase) }
 
     Column(
         modifier = Modifier
@@ -1868,10 +1854,10 @@ private fun SettingsScreen(
             }
         }
 
-        // 3. Připojení / Synchronizace Google Drive
+        // 3. Šifrovaná synchronizace (GitHub trezor E2EE)
         SettingsSectionCard(
-            title = "Synchronizace Google Drive",
-            subtitle = "Offline-first Room (SQLite) + soubor Notarium/notarium-data.json"
+            title = "Šifrovaný GitHub trezor (E2EE)",
+            subtitle = "AES-256-GCM + PBKDF2-SHA256 · trvalé přihlášení bez OAuth"
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(
@@ -1884,34 +1870,56 @@ private fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (uiState.driveConnected) {
-                            "Připojeno k Google Drive (Notarium/notarium-data.json)"
-                        } else if (DriveConfig.isConfigured()) {
-                            "Připraveno k přihlášení (Google OAuth 2.0, scope: drive.file)"
+                        text = if (uiState.vaultConnected) {
+                            "Připojeno trvale: ${uiState.vaultRepo}/${VaultConfig.VAULT_FILE_PATH}"
                         } else {
-                            "OAuth CLIENT_ID není vyplněno (viz README.md)."
+                            "Nepřipojeno – zadejte privátní repozitář, GitHub token a šifrovací heslo."
                         },
                         fontSize = 12.sp,
                         color = palette.textPrimary
                     )
-                    if (uiState.driveConnected) {
+                    OutlinedTextField(
+                        value = repoInput,
+                        onValueChange = { repoInput = it },
+                        singleLine = true,
+                        label = { Text("GitHub repozitář") },
+                        placeholder = { Text(VaultConfig.DEFAULT_REPO) },
+                        modifier = Modifier.fillMaxWidth().testTag("vault_repo_input")
+                    )
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("GitHub Personal Access Token") },
+                        placeholder = { Text("github_pat_...") },
+                        modifier = Modifier.fillMaxWidth().testTag("vault_token_input")
+                    )
+                    OutlinedTextField(
+                        value = passphraseInput,
+                        onValueChange = { passphraseInput = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Šifrovací heslo (E2EE)") },
+                        modifier = Modifier.fillMaxWidth().testTag("vault_passphrase_input")
+                    )
+                    Button(
+                        onClick = { onConnectVault(repoInput, tokenInput, passphraseInput) },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("vault_save_connect_btn")
+                    ) {
+                        Text("Uložit a synchronizovat", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (uiState.vaultConnected) {
                         OutlinedButton(
-                            onClick = onDisconnectGoogleDrive,
+                            onClick = onDisconnectVault,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, palette.sand),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger),
-                            modifier = Modifier.fillMaxWidth().testTag("gdrive_disconnect_btn")
+                            modifier = Modifier.fillMaxWidth().testTag("vault_disconnect_btn")
                         ) {
-                            Text("Odpojit Google Drive", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    } else {
-                        Button(
-                            onClick = onConnectGoogleDrive,
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("gdrive_connect_btn")
-                        ) {
-                            Text("Připojit Google Drive", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Odpojit trezor", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

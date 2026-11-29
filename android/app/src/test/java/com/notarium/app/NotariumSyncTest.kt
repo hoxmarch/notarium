@@ -8,10 +8,14 @@ import com.notarium.app.data.model.NotariumData
 import com.notarium.app.data.model.NotariumThemeMode
 import com.notarium.app.data.model.Page
 import com.notarium.app.data.model.PageType
+import com.notarium.app.data.sync.NotariumCrypto
 import com.notarium.app.data.sync.NotariumMerger
+import com.notarium.app.data.sync.VaultConfig
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class NotariumSyncTest {
@@ -119,5 +123,60 @@ class NotariumSyncTest {
         assertEquals(1, merged.chapters.size)
         assertEquals("Moje reálné poznámky", merged.chapters.first().title)
         assertEquals("Důležitá stránka", merged.chapters.first().pages.first().title)
+    }
+
+    @Test
+    fun e2eeEncryptDecryptRoundTripPreservesCzechUtf8AndHidesPlaintext() {
+        val original = DefaultSeedData.create()
+        val plainJson = NotariumJsonCodec.encode(original)
+        val passphrase = "TajnéHesloPřílišŽluťoučký2026!"
+
+        val encrypted = NotariumCrypto.encryptJson(plainJson, passphrase)
+        assertFalse("Zašifrovaná obálka nesmí obsahovat nešifrovaný text", encrypted.contains("Osobní poznámky"))
+        assertFalse("Zašifrovaná obálka nesmí obsahovat nešifrovaný text", encrypted.contains("Plány na víkend"))
+
+        val env = JSONObject(encrypted)
+        assertEquals(1, env.getInt("v"))
+        assertEquals("AES-256-GCM", env.getString("alg"))
+        assertEquals("PBKDF2-SHA256", env.getString("kdf"))
+        assertEquals(310_000, env.getInt("iterations"))
+
+        val decryptedJson = NotariumCrypto.decryptJson(encrypted, passphrase)
+        val decoded = NotariumJsonCodec.decode(decryptedJson)
+        assertEquals(original.chapters.size, decoded.chapters.size)
+        assertEquals(original.chapters[0].title, decoded.chapters[0].title)
+    }
+
+    @Test
+    fun e2eeRejectsWrongPassphraseAndTamperedCiphertext() {
+        val encrypted = NotariumCrypto.encryptJson("""{"hello":"svět"}""", "SpravneHeslo123")
+
+        try {
+            NotariumCrypto.decryptJson(encrypted, "SpatneHeslo999")
+            fail("Špatné heslo muselo vyhodit výjimku")
+        } catch (ex: IllegalStateException) {
+            assertTrue(ex.message!!.contains("rozšifrovat"))
+        }
+
+        val tampered = JSONObject(encrypted).apply {
+            val orig = getString("ciphertext")
+            val flipped = (if (orig[0] == 'A') 'B' else 'A') + orig.substring(1)
+            put("ciphertext", flipped)
+        }.toString()
+
+        try {
+            NotariumCrypto.decryptJson(tampered, "SpravneHeslo123")
+            fail("Pozměněný ciphertext musel selhat na AES-GCM integritě")
+        } catch (ex: IllegalStateException) {
+            assertTrue(ex.message!!.contains("rozšifrovat"))
+        }
+    }
+
+    @Test
+    fun vaultRepoNormalizationAndValidation() {
+        assertEquals("hoxmarch/vault-notarium", VaultConfig.normalizeRepo("https://github.com/hoxmarch/vault-notarium.git"))
+        assertEquals("hoxmarch/vault-notarium", VaultConfig.normalizeRepo("  hoxmarch/vault-notarium/ "))
+        assertTrue(VaultConfig.isValidRepo("hoxmarch/vault-notarium"))
+        assertFalse(VaultConfig.isValidRepo("invalid-repo"))
     }
 }

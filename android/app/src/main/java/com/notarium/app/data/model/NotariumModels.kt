@@ -28,7 +28,7 @@ enum class NotariumThemeMode(val wireValue: String, val label: String) {
 enum class SyncStatus(val label: String) {
     OFFLINE("Offline"),
     SYNCING("Synchronizuji..."),
-    SYNCED("Uloženo na Google Drive")
+    SYNCED("Uloženo v trezoru (E2EE)")
 }
 
 enum class AppScreen {

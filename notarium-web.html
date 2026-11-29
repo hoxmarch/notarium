@@ -1095,6 +1095,47 @@
             border: 1px solid var(--border-sand);
             margin-bottom: 12px;
         }
+        .vault-form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+            text-align: left;
+        }
+        .vault-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .vault-field label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .vault-input {
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: 10px;
+            background: var(--bg-cream);
+            border: 1px solid var(--border-sand);
+            font-size: 13px;
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .vault-input:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-ring);
+        }
+        .vault-gate-card {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-sand);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 14px;
+        }
         .sync-select {
             padding: 8px 12px;
             border-radius: 10px;
@@ -1474,15 +1515,31 @@
             <div id="cloudSetupGate" class="empty-state hidden">
                 <div class="empty-icon">
                     <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                     </svg>
                 </div>
-                <h3 style="margin:0 0 8px;font-family:var(--font-display);font-size:20px;">Nové zařízení – stáhněte cloudovou zálohu</h3>
-                <p style="margin:0 0 18px;font-size:14px;color:var(--text-muted);max-width:440px;line-height:1.55;">
-                    Lokální databáze je prázdná. Aby nedošlo k přepsání vašich poznámek na Google Drive, je přidávání a editace uzamčeno, dokud se nejprve nestáhne záloha z cloudu (<code class="code-chip">Notarium/notarium-data.json</code>).
+                <h3 style="margin:0 0 8px;font-family:var(--font-display);font-size:20px;">Nové zařízení – připojte šifrovaný trezor</h3>
+                <p style="margin:0 0 16px;font-size:14px;color:var(--text-muted);max-width:440px;line-height:1.55;">
+                    Lokální databáze je prázdná. Aby nedošlo k přepsání vaší zálohy na GitHubu, je editace uzamčena, dokud se nejprve nestáhne a nerozšifruje <code class="code-chip">notarium-vault.enc.json</code> (AES-256-GCM).
                 </p>
+                <div class="vault-gate-card">
+                    <div class="vault-form">
+                        <div class="vault-field">
+                            <label for="gateRepoInput">GitHub repozitář (vlastník/repozitář)</label>
+                            <input id="gateRepoInput" type="text" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off">
+                        </div>
+                        <div class="vault-field">
+                            <label for="gateTokenInput">GitHub Personal Access Token</label>
+                            <input id="gateTokenInput" type="password" class="vault-input" placeholder="github_pat_..." autocomplete="off">
+                        </div>
+                        <div class="vault-field">
+                            <label for="gatePassphraseInput">Šifrovací heslo (E2EE)</label>
+                            <input id="gatePassphraseInput" type="password" class="vault-input" placeholder="Vaše tajné šifrovací heslo" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
                 <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-                    <button id="gateConnectDriveBtn" type="button" class="btn-primary">Připojit Google Drive a stáhnout zálohu</button>
+                    <button id="gateConnectVaultBtn" type="button" class="btn-primary">Připojit trezor a stáhnout zálohu</button>
                     <button id="gateStartLocalBtn" type="button" class="btn-secondary">Nemám zálohu – začít s prázdnou databází</button>
                 </div>
                 <p id="gateFeedback" class="feedback-msg info hidden" style="max-width:440px;"></p>
@@ -1533,7 +1590,7 @@
                 <div class="view-header">
                     <div>
                         <h1 class="view-title">Nastavení</h1>
-                        <p class="view-desc">Přizpůsobení vzhledu aplikace, synchronizace Google Drive a správa záloh vašich poznámek.</p>
+                        <p class="view-desc">Přizpůsobení vzhledu aplikace, šifrovaná synchronizace přes GitHub trezor a správa záloh vašich poznámek.</p>
                     </div>
                 </div>
 
@@ -1574,21 +1631,37 @@
                         </div>
                     </section>
 
-                    <!-- Sekce 2: Připojení / Synchronizace Google Drive -->
+                    <!-- Sekce 2: Šifrovaná synchronizace (GitHub Vault E2EE) -->
                     <section class="settings-card">
-                        <h2>Připojení / Synchronizace Google Drive</h2>
-                        <p>Data jsou ukládána offline-first do lokální databáze <code class="code-chip">IndexedDB</code> a automaticky synchronizována do souboru <code class="code-chip">Notarium/notarium-data.json</code> (Last-Write-Wins podle časového razítka).</p>
+                        <h2>Šifrovaná synchronizace (GitHub trezor E2EE)</h2>
+                        <p>Data jsou ukládána offline-first do lokální databáze <code class="code-chip">IndexedDB</code> a před odesláním do privátního repozitáře na GitHubu (<code class="code-chip">notarium-vault.enc.json</code>) lokálně zašifrována pomocí <strong>AES-256-GCM + PBKDF2-SHA256</strong>. Přihlášení zůstává trvalé i po zavření prohlížeče.</p>
 
-                        <div id="gdriveSyncControls" class="sync-row">
+                        <div id="vaultSyncStatusBox" class="sync-row">
                             <div>
-                                <div style="font-size:13px;font-weight:600;">Google Drive účet (scope: drive.file)</div>
-                                <div id="gdriveAccountLabel" style="font-size:12px;color:var(--text-muted);">Připraveno k přihlášení přes Google OAuth 2.0 (scope: drive.file).</div>
+                                <div style="font-size:13px;font-weight:600;">Stav šifrovaného trezoru</div>
+                                <div id="vaultAccountLabel" style="font-size:12px;color:var(--text-muted);">Nepřipojeno – zadejte privátní repozitář, GitHub token a šifrovací heslo.</div>
                             </div>
-                            <button id="gdriveAuthBtn" type="button" class="btn-primary">Připojit Google Drive</button>
+                            <button id="vaultDisconnectBtn" type="button" class="btn-secondary hidden">Odpojit trezor</button>
+                        </div>
+
+                        <div class="vault-form" style="margin-bottom:12px;">
+                            <div class="vault-field">
+                                <label for="vaultRepoInput">Privátní GitHub repozitář (vlastník/repozitář)</label>
+                                <input id="vaultRepoInput" type="text" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off">
+                            </div>
+                            <div class="vault-field">
+                                <label for="vaultTokenInput">GitHub Personal Access Token (Contents: Read &amp; write)</label>
+                                <input id="vaultTokenInput" type="password" class="vault-input" placeholder="github_pat_..." autocomplete="off">
+                            </div>
+                            <div class="vault-field">
+                                <label for="vaultPassphraseInput">Šifrovací heslo (E2EE passphrase)</label>
+                                <input id="vaultPassphraseInput" type="password" class="vault-input" placeholder="Vaše tajné šifrovací heslo" autocomplete="off">
+                            </div>
                         </div>
 
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:4px;">
-                            <button id="syncNowBtn" type="button" class="btn-primary">
+                            <button id="vaultSaveConnectBtn" type="button" class="btn-primary">Uložit a synchronizovat</button>
+                            <button id="syncNowBtn" type="button" class="btn-secondary">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                                 </svg>
@@ -1635,10 +1708,10 @@
                         <p id="importFeedback" class="feedback-msg hidden"></p>
                     </section>
 
-                    <!-- Sekce 5: Jak zprovoznit lokální webový server -->
+                    <!-- Sekce 5: Jak spustit lokální webový server -->
                     <section class="settings-card" id="localServerGuideSection">
-                        <h2>Jak spustit lokální webový server</h2>
-                        <p>Pro offline poznámky stačí otevřít soubor <code class="code-chip">notarium-web.html</code> přímo v prohlížeči. Pro <strong>synchronizaci s Google Drive</strong> je nutné aplikaci otevřít přes lokální server (Google OAuth nepodporuje <code class="code-chip">file://</code>).</p>
+                        <h2>Jak spustit aplikaci lokálně (volitelné)</h2>
+                        <p>Webovou aplikaci můžete používat přímo z GitHub Pages (<code class="code-chip">https://hoxmarch.github.io/notarium/</code>) včetně offline PWA režimu. Pokud si ji chcete spustit lokálně ze souboru, použijte lokální HTTP server (Web Crypto API pro AES-256-GCM šifrování vyžaduje <code class="code-chip">https://</code> nebo <code class="code-chip">http://localhost</code>).</p>
 
                         <div class="guide-os-list">
                             <div class="guide-os-box">
@@ -1671,7 +1744,7 @@ py -m http.server 8765 --bind localhost</pre>
                         </div>
 
                         <p class="guide-note" style="margin-top:12px;">
-                            Po spuštění serveru otevřete v prohlížeči adresu <code class="code-chip">http://localhost:8765/notarium-web.html</code> a výše klikněte na <strong>Připojit Google Drive</strong>. Server zastavíte v terminálu klávesovou zkratkou <code class="code-chip">Ctrl + C</code>.
+                            Po spuštění serveru otevřete v prohlížeči adresu <code class="code-chip">http://localhost:8765/notarium-web.html</code> a výše připojte svůj <strong>GitHub trezor</strong>. Server zastavíte v terminálu klávesovou zkratkou <code class="code-chip">Ctrl + C</code>.
                         </p>
                     </section>
                 </div>
@@ -1705,22 +1778,18 @@ py -m http.server 8765 --bind localhost</pre>
         </div>
     </div>
 
-    <!-- Google Identity Services (načítá se asynchronně, neblokuje offline start) -->
-    <script async defer src="https://accounts.google.com/gsi/client"></script>
-
     <script>
         'use strict';
 
         /**
          * ============================================================================
-         * 1. KONFIGURACE GOOGLE DRIVE OAUTH (vložte vlastní CLIENT_ID pro ostrý provoz)
+         * 1. KONFIGURACE ŠIFROVANÉHO GITHUB TREZORU (E2EE AES-256-GCM + PBKDF2)
          * ============================================================================
          */
-        const GOOGLE_DRIVE_CONFIG = {
-            CLIENT_ID: '819941673712-m266m9b4m2irsah55l7er4s1dk5u36gf.apps.googleusercontent.com',
-            SCOPES: 'https://www.googleapis.com/auth/drive.file',
-            FOLDER_NAME: 'Notarium',
-            DATA_FILE_NAME: 'notarium-data.json'
+        const GITHUB_VAULT_CONFIG = {
+            API_BASE: 'https://api.github.com',
+            DEFAULT_REPO: 'hoxmarch/vault-notarium',
+            VAULT_FILE_PATH: 'notarium-vault.enc.json'
         };
 
         /**
@@ -1784,7 +1853,7 @@ py -m http.server 8765 --bind localhost</pre>
          * ============================================================================
          * 3. PRÁZDNÁ VÝCHOZÍ DATABÁZE (Notarium Schema v1)
          *    Epoch 0 timestamp zajistí, že prázdná DB na novém zařízení nikdy nepřepíše
-         *    cloudovou zálohu na Google Drive.
+         *    cloudovou zálohu v šifrovaném GitHub trezoru.
          * ============================================================================
          */
         const EPOCH_ZERO_ISO = '1970-01-01T00:00:00.000Z';
@@ -2017,10 +2086,125 @@ py -m http.server 8765 --bind localhost</pre>
 
         /**
          * ============================================================================
-         * 5. ABSTRAKCE SYNC ÚLOŽIŠTĚ (SyncStorageProvider)
-         *    - GoogleDriveStorageProvider (Google Identity Services + Drive API v3)
+         * 5. END-TO-END ŠIFROVÁNÍ (AES-256-GCM + PBKDF2-SHA256) A GITHUB VAULT SYNC
+         *    Plně kompatibilní s Android klientem (NotariumCrypto.kt)
          * ============================================================================
          */
+        const NotariumCrypto = (() => {
+            const VERSION = 1;
+            const ALG = 'AES-256-GCM';
+            const KDF = 'PBKDF2-SHA256';
+            const ITERATIONS = 310000;
+            const encoder = new TextEncoder();
+            const decoder = new TextDecoder();
+
+            function bytesToBase64(bytes) {
+                const chunkSize = 0x8000;
+                let binary = '';
+                for (let i = 0; i < bytes.length; i += chunkSize) {
+                    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+                    binary += String.fromCharCode.apply(null, slice);
+                }
+                return btoa(binary);
+            }
+
+            function base64ToBytes(b64) {
+                const clean = String(b64 || '').replace(/\s+/g, '');
+                const binary = atob(clean);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                return bytes;
+            }
+
+            function utf8ToBase64(str) {
+                return bytesToBase64(encoder.encode(str));
+            }
+
+            function base64ToUtf8(b64) {
+                return decoder.decode(base64ToBytes(b64));
+            }
+
+            function ensureSubtle() {
+                if (typeof crypto === 'undefined' || !crypto.subtle) {
+                    throw new Error('Web Crypto API není dostupné (otevřete aplikaci přes HTTPS nebo http://localhost).');
+                }
+                return crypto.subtle;
+            }
+
+            async function deriveKey(passphrase, saltBytes, iterations, usages) {
+                const subtle = ensureSubtle();
+                const baseKey = await subtle.importKey(
+                    'raw',
+                    encoder.encode(passphrase),
+                    'PBKDF2',
+                    false,
+                    ['deriveKey']
+                );
+                return subtle.deriveKey(
+                    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+                    baseKey,
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    usages
+                );
+            }
+
+            async function encryptObject(plainObj, passphrase) {
+                if (!passphrase || !String(passphrase).trim()) {
+                    throw new Error('Zadejte šifrovací heslo (passphrase).');
+                }
+                const subtle = ensureSubtle();
+                const salt = crypto.getRandomValues(new Uint8Array(16));
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+                const key = await deriveKey(passphrase, salt, ITERATIONS, ['encrypt']);
+                const plaintextBytes = encoder.encode(JSON.stringify(plainObj));
+                const cipherBuf = await subtle.encrypt(
+                    { name: 'AES-GCM', iv, tagLength: 128 },
+                    key,
+                    plaintextBytes
+                );
+                return {
+                    v: VERSION,
+                    alg: ALG,
+                    kdf: KDF,
+                    iterations: ITERATIONS,
+                    salt: bytesToBase64(salt),
+                    iv: bytesToBase64(iv),
+                    ciphertext: bytesToBase64(new Uint8Array(cipherBuf))
+                };
+            }
+
+            async function decryptObject(envelope, passphrase) {
+                if (!passphrase || !String(passphrase).trim()) {
+                    throw new Error('Zadejte šifrovací heslo (passphrase).');
+                }
+                if (!envelope || envelope.v !== VERSION || envelope.alg !== ALG || envelope.kdf !== KDF
+                    || !envelope.salt || !envelope.iv || !envelope.ciphertext) {
+                    throw new Error('Soubor v trezoru nemá platný šifrovaný formát Notarium E2EE v1.');
+                }
+                const iterations = Number(envelope.iterations) || ITERATIONS;
+                const subtle = ensureSubtle();
+                const salt = base64ToBytes(envelope.salt);
+                const iv = base64ToBytes(envelope.iv);
+                const cipherBytes = base64ToBytes(envelope.ciphertext);
+                try {
+                    const key = await deriveKey(passphrase, salt, iterations, ['decrypt']);
+                    const plainBuf = await subtle.decrypt(
+                        { name: 'AES-GCM', iv, tagLength: 128 },
+                        key,
+                        cipherBytes
+                    );
+                    return JSON.parse(decoder.decode(plainBuf));
+                } catch (_) {
+                    throw new Error('Nepodařilo se rozšifrovat zálohu – nesprávné šifrovací heslo nebo poškozený soubor.');
+                }
+            }
+
+            return { encryptObject, decryptObject, utf8ToBase64, base64ToUtf8 };
+        })();
+
         class SyncStorageProvider {
             get name() { return 'Base'; }
             isOnline() { return navigator.onLine; }
@@ -2029,205 +2213,193 @@ py -m http.server 8765 --bind localhost</pre>
             async writeRemote(_data) { throw new Error('Not implemented'); }
         }
 
-        class GoogleDriveStorageProvider extends SyncStorageProvider {
+        class GitHubVaultStorageProvider extends SyncStorageProvider {
             constructor() {
                 super();
-                this.tokenStorageKey = 'notarium_gdrive_token_v1';
-                this.accessToken = null;
-                this.tokenExpiresAt = 0;
-                this.folderId = null;
-                this.fileId = null;
-                this.tokenClient = null;
-                this._restoreToken();
+                this.storageKey = 'notarium_github_vault_v1';
+                this.apiBase = GITHUB_VAULT_CONFIG.API_BASE;
+                this.repo = GITHUB_VAULT_CONFIG.DEFAULT_REPO;
+                this.token = '';
+                this.passphrase = '';
+                this.fileSha = null;
+                this._loadCredentials();
             }
 
-            _restoreToken() {
+            normalizeRepo(raw) {
+                const cleaned = String(raw || '')
+                    .trim()
+                    .replace(/^https?:\/\/github\.com\//i, '')
+                    .replace(/\.git$/i, '')
+                    .replace(/^\/+|\/+$/g, '');
+                return cleaned;
+            }
+
+            _loadCredentials() {
                 try {
-                    const raw = sessionStorage.getItem(this.tokenStorageKey);
+                    const raw = localStorage.getItem(this.storageKey);
                     if (!raw) return;
                     const parsed = JSON.parse(raw);
-                    if (parsed.accessToken && parsed.expiresAt && Date.now() < parsed.expiresAt) {
-                        this.accessToken = parsed.accessToken;
-                        this.tokenExpiresAt = parsed.expiresAt;
-                    } else {
-                        sessionStorage.removeItem(this.tokenStorageKey);
-                    }
+                    this.repo = this.normalizeRepo(parsed.repo || GITHUB_VAULT_CONFIG.DEFAULT_REPO) || GITHUB_VAULT_CONFIG.DEFAULT_REPO;
+                    this.token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+                    this.passphrase = typeof parsed.passphrase === 'string' ? parsed.passphrase : '';
                 } catch (_) {}
             }
 
-            _saveToken(token, expiresInSec) {
-                this.accessToken = token;
-                this.tokenExpiresAt = Date.now() + Math.max(60, (Number(expiresInSec) || 3500) - 60) * 1000;
+            saveCredentials(repo, token, passphrase) {
+                const cleanRepo = this.normalizeRepo(repo);
+                const cleanToken = String(token || '').trim();
+                const cleanPass = String(passphrase || '');
+                if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleanRepo)) {
+                    throw new Error('Zadejte platný název repozitáře ve formátu vlastník/repozitář (např. hoxmarch/vault-notarium).');
+                }
+                if (!cleanToken) {
+                    throw new Error('Zadejte GitHub Personal Access Token.');
+                }
+                if (!cleanPass.trim()) {
+                    throw new Error('Zadejte šifrovací heslo (E2EE passphrase).');
+                }
+                this.repo = cleanRepo;
+                this.token = cleanToken;
+                this.passphrase = cleanPass;
+                this.fileSha = null;
                 try {
-                    sessionStorage.setItem(this.tokenStorageKey, JSON.stringify({
-                        accessToken: this.accessToken,
-                        expiresAt: this.tokenExpiresAt
+                    localStorage.setItem(this.storageKey, JSON.stringify({
+                        repo: this.repo,
+                        token: this.token,
+                        passphrase: this.passphrase
                     }));
                 } catch (_) {}
             }
 
-            get name() { return 'GoogleDriveStorageProvider'; }
+            disconnect() {
+                this.token = '';
+                this.passphrase = '';
+                this.fileSha = null;
+                try { localStorage.removeItem(this.storageKey); } catch (_) {}
+            }
+
+            get name() { return `GitHub Vault (${this.repo})`; }
             isOnline() { return typeof navigator === 'undefined' ? true : navigator.onLine; }
-            isReady() { return Boolean(this.accessToken) && (!this.tokenExpiresAt || Date.now() < this.tokenExpiresAt); }
+            isReady() { return Boolean(this.repo && this.token && this.passphrase); }
 
-            isConfigured() {
-                return GOOGLE_DRIVE_CONFIG.CLIENT_ID && !GOOGLE_DRIVE_CONFIG.CLIENT_ID.startsWith('YOUR_GOOGLE_OAUTH');
+            _headers(extra = {}) {
+                return {
+                    'Authorization': `Bearer ${this.token}`,
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    ...extra
+                };
             }
 
-            async signIn() {
-                if (!this.isConfigured()) {
-                    throw new Error('Nejprve vložte vlastní Google OAuth CLIENT_ID do konstanty GOOGLE_DRIVE_CONFIG (viz README.md).');
+            async _parseError(resp, prefix) {
+                let detail = '';
+                try {
+                    const ej = await resp.json();
+                    detail = ej?.message || '';
+                } catch (_) {
+                    try { detail = await resp.text(); } catch (__) {}
                 }
-                if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
-                    throw new Error('Google Identity Services skript se nepodařilo načíst (jste offline?).');
+                if (resp.status === 401) {
+                    return `${prefix} (401): Neplatný nebo expirovaný GitHub token.`;
                 }
-                return new Promise((resolve, reject) => {
-                    this.tokenClient = google.accounts.oauth2.initTokenClient({
-                        client_id: GOOGLE_DRIVE_CONFIG.CLIENT_ID,
-                        scope: GOOGLE_DRIVE_CONFIG.SCOPES,
-                        callback: (resp) => {
-                            if (resp.error) {
-                                reject(new Error(resp.error_description || resp.error));
-                            } else {
-                                this._saveToken(resp.access_token, resp.expires_in);
-                                resolve(this.accessToken);
-                            }
-                        }
-                    });
-                    this.tokenClient.requestAccessToken({ prompt: 'consent' });
-                });
+                if (resp.status === 403) {
+                    return `${prefix} (403): Token nemá oprávnění Contents (Read and write) pro ${this.repo}.`;
+                }
+                return `${prefix} (${resp.status})${detail ? ': ' + detail : ''}`;
             }
 
-            signOut() {
-                if (this.accessToken && typeof google !== 'undefined' && google.accounts?.oauth2) {
-                    google.accounts.oauth2.revoke(this.accessToken, () => {});
-                }
-                this.accessToken = null;
-                this.tokenExpiresAt = 0;
-                this.folderId = null;
-                this.fileId = null;
-                try { sessionStorage.removeItem(this.tokenStorageKey); } catch (_) {}
-            }
-
-            async _fetchJson(url, options = {}) {
-                const resp = await fetch(url, {
-                    ...options,
-                    headers: {
-                        'Authorization': `Bearer ${this.accessToken}`,
-                        ...(options.headers || {})
-                    }
+            async _verifyRepoAccessible() {
+                const resp = await fetch(`${this.apiBase}/repos/${this.repo}`, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: this._headers()
                 });
                 if (!resp.ok) {
-                    let detail = '';
-                    try {
-                        const errJson = await resp.json();
-                        detail = errJson?.error?.message || JSON.stringify(errJson);
-                    } catch (_) {
-                        try { detail = await resp.text(); } catch (__) {}
-                    }
-                    if (resp.status === 401) {
-                        this.signOut();
-                    }
-                    throw new Error(`Google Drive API (${resp.status})${detail ? ': ' + detail : ''}`);
+                    throw new Error(await this._parseError(resp, `Repozitář ${this.repo} není dostupný`));
                 }
-                return resp.json();
-            }
-
-            async ensureFolder() {
-                if (this.folderId) return this.folderId;
-                const q = encodeURIComponent(`name='${GOOGLE_DRIVE_CONFIG.FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-                const list = await this._fetchJson(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`);
-                if (list.files && list.files.length > 0) {
-                    this.folderId = list.files[0].id;
-                    return this.folderId;
-                }
-                const created = await this._fetchJson('https://www.googleapis.com/drive/v3/files?fields=id,name', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name: GOOGLE_DRIVE_CONFIG.FOLDER_NAME,
-                        mimeType: 'application/vnd.google-apps.folder'
-                    })
-                });
-                this.folderId = created.id;
-                return this.folderId;
-            }
-
-            async findDataFile(folderId) {
-                if (this.fileId) return this.fileId;
-                const q = encodeURIComponent(`name='${GOOGLE_DRIVE_CONFIG.DATA_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
-                const list = await this._fetchJson(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`);
-                if (list.files && list.files.length > 0) {
-                    this.fileId = list.files[0].id;
-                    return this.fileId;
-                }
-                return null;
             }
 
             async readRemote() {
                 if (!this.isOnline() || !this.isReady()) throw new Error('OFFLINE_OR_UNAUTH');
-                const folderId = await this.ensureFolder();
-                const fileId = await this.findDataFile(folderId);
-                if (!fileId) return null;
-                const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-                    headers: { 'Authorization': `Bearer ${this.accessToken}` }
+                const url = `${this.apiBase}/repos/${this.repo}/contents/${GITHUB_VAULT_CONFIG.VAULT_FILE_PATH}`;
+                const resp = await fetch(url, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: this._headers()
                 });
-                if (!resp.ok) {
-                    let detail = '';
-                    try { const ej = await resp.json(); detail = ej?.error?.message || ''; } catch (_) {}
-                    if (resp.status === 401) this.signOut();
-                    throw new Error(`Google Drive čtení (${resp.status})${detail ? ': ' + detail : ''}`);
+
+                if (resp.status === 404) {
+                    await this._verifyRepoAccessible();
+                    this.fileSha = null;
+                    return null;
                 }
-                const text = await resp.text();
-                return text.trim() ? JSON.parse(text) : null;
+                if (!resp.ok) {
+                    throw new Error(await this._parseError(resp, 'GitHub Vault čtení'));
+                }
+
+                const fileMeta = await resp.json();
+                this.fileSha = fileMeta.sha || null;
+
+                let base64Content = fileMeta.content || '';
+                if (!base64Content && fileMeta.sha) {
+                    // Fallback pro soubory větší než 1 MB (Git Blobs API)
+                    const blobResp = await fetch(`${this.apiBase}/repos/${this.repo}/git/blobs/${fileMeta.sha}`, {
+                        method: 'GET',
+                        cache: 'no-store',
+                        headers: this._headers()
+                    });
+                    if (!blobResp.ok) {
+                        throw new Error(await this._parseError(blobResp, 'GitHub Vault blob čtení'));
+                    }
+                    const blobJson = await blobResp.json();
+                    base64Content = blobJson.content || '';
+                }
+
+                const rawText = NotariumCrypto.base64ToUtf8(base64Content).trim();
+                if (!rawText) return null;
+
+                let envelope;
+                try {
+                    envelope = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error('Soubor v trezoru není platný JSON.');
+                }
+                return NotariumCrypto.decryptObject(envelope, this.passphrase);
             }
 
             async writeRemote(data) {
                 if (!this.isOnline() || !this.isReady()) throw new Error('OFFLINE_OR_UNAUTH');
-                const folderId = await this.ensureFolder();
-                const fileId = await this.findDataFile(folderId);
-                const jsonPayload = JSON.stringify(data, null, 2);
+                const envelope = await NotariumCrypto.encryptObject(data, this.passphrase);
+                const encryptedJson = JSON.stringify(envelope, null, 2);
+                const b64Payload = NotariumCrypto.utf8ToBase64(encryptedJson);
 
-                if (fileId) {
-                    // Přímá aktualizace obsahu existujícího souboru (uploadType=media)
-                    await this._fetchJson(
-                        `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=id,modifiedTime`,
-                        {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-                            body: jsonPayload
-                        }
-                    );
-                    return true;
+                const body = {
+                    message: `Notarium E2EE sync (${nowIso()})`,
+                    content: b64Payload
+                };
+                if (this.fileSha) {
+                    body.sha = this.fileSha;
                 }
 
-                // Vytvoření nového souboru ve složce Notarium (uploadType=multipart, RFC 2046)
-                const boundary = 'notariumBoundary314159';
-                const delimiter = `\r\n--${boundary}\r\n`;
-                const closeDelim = `\r\n--${boundary}--`;
-                const metadata = {
-                    name: GOOGLE_DRIVE_CONFIG.DATA_FILE_NAME,
-                    parents: [folderId],
-                    mimeType: 'application/json'
-                };
-                const body =
-                    delimiter +
-                    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-                    JSON.stringify(metadata) +
-                    delimiter +
-                    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-                    jsonPayload +
-                    closeDelim;
+                const url = `${this.apiBase}/repos/${this.repo}/contents/${GITHUB_VAULT_CONFIG.VAULT_FILE_PATH}`;
+                const resp = await fetch(url, {
+                    method: 'PUT',
+                    cache: 'no-store',
+                    headers: this._headers({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(body)
+                });
 
-                const result = await this._fetchJson(
-                    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-                        body
-                    }
-                );
-                if (result.id) this.fileId = result.id;
+                if (resp.status === 409 || resp.status === 422) {
+                    throw new Error('SYNC_CONFLICT');
+                }
+                if (!resp.ok) {
+                    throw new Error(await this._parseError(resp, 'GitHub Vault zápis'));
+                }
+
+                const result = await resp.json();
+                if (result?.content?.sha) {
+                    this.fileSha = result.content.sha;
+                }
                 return true;
             }
         }
@@ -2437,7 +2609,7 @@ py -m http.server 8765 --bind localhost</pre>
          */
         const localDb = new LocalDatabase();
         let syncPrefs = localDb.loadPrefs();
-        const gdriveProvider = new GoogleDriveStorageProvider();
+        const vaultProvider = new GitHubVaultStorageProvider();
 
         let state = localDb.loadSyncFallback() || createEmptyData();
         if (!isLocalDatabaseEmpty(state) && !syncPrefs.cloudInitialized) {
@@ -2454,7 +2626,7 @@ py -m http.server 8765 --bind localhost</pre>
         let renamingChapterId = null;
 
         function getActiveProvider() {
-            return gdriveProvider;
+            return vaultProvider;
         }
 
         function isEditingLocked() {
@@ -2476,7 +2648,7 @@ py -m http.server 8765 --bind localhost</pre>
                 dot.classList.add('syncing');
                 text.textContent = 'Synchronizuji...';
             } else {
-                text.textContent = 'Uloženo na Google Drive';
+                text.textContent = 'Uloženo v trezoru (E2EE)';
             }
 
             if (fb && detailText) {
@@ -2486,18 +2658,26 @@ py -m http.server 8765 --bind localhost</pre>
         }
 
         function updateSyncSettingsUI() {
-            const gdriveLabel = document.getElementById('gdriveAccountLabel');
-            const gdriveBtn = document.getElementById('gdriveAuthBtn');
+            const label = document.getElementById('vaultAccountLabel');
+            const disconnectBtn = document.getElementById('vaultDisconnectBtn');
+            const repoInput = document.getElementById('vaultRepoInput');
+            const tokenInput = document.getElementById('vaultTokenInput');
+            const passInput = document.getElementById('vaultPassphraseInput');
+            const gateRepoInput = document.getElementById('gateRepoInput');
 
-            if (gdriveLabel && gdriveBtn) {
-                if (gdriveProvider.isReady()) {
-                    gdriveLabel.textContent = 'Připojeno k Google Drive (složka Notarium/notarium-data.json).';
-                    gdriveBtn.textContent = 'Odpojit Google Drive';
+            if (repoInput && !repoInput.value) repoInput.value = vaultProvider.repo || GITHUB_VAULT_CONFIG.DEFAULT_REPO;
+            if (gateRepoInput && !gateRepoInput.value) gateRepoInput.value = vaultProvider.repo || GITHUB_VAULT_CONFIG.DEFAULT_REPO;
+
+            if (label && disconnectBtn) {
+                if (vaultProvider.isReady()) {
+                    label.textContent = `Připojeno trvale: ${vaultProvider.repo}/${GITHUB_VAULT_CONFIG.VAULT_FILE_PATH} (E2EE AES-256-GCM).`;
+                    disconnectBtn.classList.remove('hidden');
+                    if (repoInput) repoInput.value = vaultProvider.repo;
+                    if (tokenInput && !tokenInput.value) tokenInput.value = vaultProvider.token;
+                    if (passInput && !passInput.value) passInput.value = vaultProvider.passphrase;
                 } else {
-                    gdriveLabel.textContent = gdriveProvider.isConfigured()
-                        ? 'Připraveno k přihlášení přes Google OAuth 2.0 (scope: drive.file).'
-                        : 'Nepřipojeno – vložte svůj Google OAuth CLIENT_ID do konstanty GOOGLE_DRIVE_CONFIG (viz README.md).';
-                    gdriveBtn.textContent = 'Připojit Google Drive';
+                    label.textContent = 'Nepřipojeno – zadejte privátní GitHub repozitář, token a šifrovací heslo.';
+                    disconnectBtn.classList.add('hidden');
                 }
             }
         }
@@ -2510,7 +2690,7 @@ py -m http.server 8765 --bind localhost</pre>
             if (!provider.isOnline() || !provider.isReady()) {
                 updateSyncIndicator('offline', !provider.isOnline()
                     ? 'Aplikace je offline – změny jsou bezpečně uloženy v IndexedDB a odešlou se po připojení.'
-                    : 'Google Drive není připojen – změny jsou uloženy lokálně v IndexedDB.');
+                    : 'GitHub trezor není připojen – změny jsou uloženy lokálně v IndexedDB.');
                 return;
             }
 
@@ -2527,68 +2707,80 @@ py -m http.server 8765 --bind localhost</pre>
             if (!provider.isOnline() || !provider.isReady()) {
                 updateSyncIndicator('offline', !provider.isOnline()
                     ? 'Offline režim – synchronizace proběhne automaticky po obnovení sítě.'
-                    : 'Připojte Google Drive účet v Nastavení.');
+                    : 'Připojte šifrovaný GitHub trezor v Nastavení.');
                 updateSyncSettingsUI();
                 return false;
             }
             if (isSyncing && !force) return false;
 
             isSyncing = true;
-            updateSyncIndicator('syncing', 'Stahuji zálohu a synchronizuji s Google Drive...');
+            updateSyncIndicator('syncing', 'Stahuji, dešifruji a synchronizuji s GitHub trezorem...');
 
             try {
-                const localPristine = !syncPrefs.cloudInitialized || (isLocalDatabaseEmpty(state) && !hasDirtyChanges(state));
-                const remoteData = await provider.readRemote();
+                const runSyncPass = async () => {
+                    const localPristine = !syncPrefs.cloudInitialized || (isLocalDatabaseEmpty(state) && !hasDirtyChanges(state));
+                    const remoteData = await provider.readRemote();
 
-                if (remoteData && Array.isArray(remoteData.chapters) && localPristine) {
-                    // Nové zařízení / prázdná DB: převezmeme cloudovou verzi 1:1 bez přepisování cloudu
-                    state = clearDirtyFlags(normalizeState({
-                        ...remoteData,
-                        activeView: state.activeView === 'settings' ? 'settings' : 'notes'
-                    }));
+                    if (remoteData && Array.isArray(remoteData.chapters) && localPristine) {
+                        // Nové zařízení / prázdná DB: převezmeme rozšifrovanou cloudovou verzi 1:1 bez přepisování cloudu
+                        state = clearDirtyFlags(normalizeState({
+                            ...remoteData,
+                            activeView: state.activeView === 'settings' ? 'settings' : 'notes'
+                        }));
+                        syncPrefs.cloudInitialized = true;
+                        syncPrefs.lastSyncAt = nowIso();
+                        await localDb.save(state);
+                        localDb.savePrefs(syncPrefs);
+
+                        updateSyncIndicator('synced', `Šifrovaná záloha stažena a odemčena (${formatRelativeTime(syncPrefs.lastSyncAt)})`);
+                        applyTheme(state.theme);
+                        renderAll();
+                        updateSyncSettingsUI();
+                        return true;
+                    }
+
+                    if (!remoteData && localPristine) {
+                        // První zařízení – v trezoru zatím žádný soubor neexistuje -> odemkneme editaci bez prázdného zápisu
+                        syncPrefs.cloudInitialized = true;
+                        syncPrefs.lastSyncAt = nowIso();
+                        localDb.savePrefs(syncPrefs);
+                        if (!isLocalDatabaseEmpty(state)) {
+                            await provider.writeRemote(toSerializableData(state));
+                        }
+                        await localDb.save(state);
+                        updateSyncIndicator('synced', 'Připojeno k GitHub trezoru – připraveno k psaní prvních poznámek.');
+                        renderAll();
+                        updateSyncSettingsUI();
+                        return true;
+                    }
+
+                    const merged = mergeNotariumData(state, remoteData);
+                    state = merged;
+
+                    const payload = toSerializableData(state);
+                    await provider.writeRemote(payload);
+                    await localDb.save(state);
+
                     syncPrefs.cloudInitialized = true;
                     syncPrefs.lastSyncAt = nowIso();
-                    await localDb.save(state);
                     localDb.savePrefs(syncPrefs);
 
-                    updateSyncIndicator('synced', `Cloudová záloha stažena (${formatRelativeTime(syncPrefs.lastSyncAt)})`);
+                    updateSyncIndicator('synced', `Zašifrováno a uloženo (${formatRelativeTime(syncPrefs.lastSyncAt)}) · ${provider.name}`);
                     applyTheme(state.theme);
                     renderAll();
                     updateSyncSettingsUI();
                     return true;
-                }
+                };
 
-                if (!remoteData && localPristine) {
-                    // První zařízení – na Google Drive zatím žádný soubor neexistuje -> odemkneme editaci bez prázdného zápisu
-                    syncPrefs.cloudInitialized = true;
-                    syncPrefs.lastSyncAt = nowIso();
-                    localDb.savePrefs(syncPrefs);
-                    if (!isLocalDatabaseEmpty(state)) {
-                        await provider.writeRemote(toSerializableData(state));
+                try {
+                    return await runSyncPass();
+                } catch (conflictErr) {
+                    if (conflictErr?.message === 'SYNC_CONFLICT') {
+                        // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme a zkusíme znovu
+                        return await runSyncPass();
                     }
-                    await localDb.save(state);
-                    updateSyncIndicator('synced', 'Připojeno k Google Drive – připraveno k psaní prvních poznámek.');
-                    renderAll();
-                    updateSyncSettingsUI();
-                    return true;
+                    throw conflictErr;
                 }
-
-                const merged = mergeNotariumData(state, remoteData);
-                state = merged;
-
-                const payload = toSerializableData(state);
-                await provider.writeRemote(payload);
-                await localDb.save(state);
-
-                syncPrefs.cloudInitialized = true;
-                syncPrefs.lastSyncAt = nowIso();
-                localDb.savePrefs(syncPrefs);
-
-                updateSyncIndicator('synced', `Synchronizováno (${formatRelativeTime(syncPrefs.lastSyncAt)}) · ${provider.name}`);
-                applyTheme(state.theme);
-                renderAll();
-                updateSyncSettingsUI();
-                return true;
             } catch (err) {
                 console.warn('Synchronizace selhala:', err);
                 const isOfflineErr = !provider.isOnline() || err?.message === 'OFFLINE' || err?.message === 'OFFLINE_OR_UNAUTH';
@@ -3590,26 +3782,31 @@ py -m http.server 8765 --bind localhost</pre>
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
             }
 
-            // Úvodní zámek: tlačítka pro stažení zálohy nebo start bez cloudu
-            document.getElementById('gateConnectDriveBtn').addEventListener('click', async () => {
+            // Úvodní zámek: tlačítka pro připojení GitHub trezoru nebo start bez cloudu
+            document.getElementById('gateConnectVaultBtn').addEventListener('click', async () => {
                 const fb = document.getElementById('gateFeedback');
-                fb.textContent = 'Přihlašuji ke Google Drive a stahuji zálohu...';
+                const repo = document.getElementById('gateRepoInput').value;
+                const token = document.getElementById('gateTokenInput').value;
+                const passphrase = document.getElementById('gatePassphraseInput').value;
+
+                fb.textContent = 'Připojuji se k GitHub trezoru a dešifruji zálohu...';
                 fb.className = 'feedback-msg info';
                 fb.classList.remove('hidden');
                 try {
-                    if (!gdriveProvider.isReady()) {
-                        await gdriveProvider.signIn();
-                    }
+                    vaultProvider.saveCredentials(repo, token, passphrase);
                     updateSyncSettingsUI();
                     const ok = await performSync(true);
                     if (!ok) {
-                        fb.textContent = document.getElementById('syncFeedback').textContent || 'Nepodařilo se stáhnout zálohu z Google Drive.';
+                        // Pokud se první stažení / dešifrování nezdařilo, odpojíme neplatné údaje a necháme editaci zamčenou
+                        vaultProvider.disconnect();
+                        updateSyncSettingsUI();
+                        fb.textContent = document.getElementById('syncFeedback').textContent || 'Nepodařilo se stáhnout nebo rozšifrovat zálohu.';
                         fb.className = 'feedback-msg err';
                     } else {
                         fb.classList.add('hidden');
                     }
                 } catch (err) {
-                    fb.textContent = err?.message || 'Přihlášení k Google Drive se nezdařilo.';
+                    fb.textContent = err?.message || 'Připojení k trezoru se nezdařilo.';
                     fb.className = 'feedback-msg err';
                 }
             });
@@ -3617,7 +3814,7 @@ py -m http.server 8765 --bind localhost</pre>
             document.getElementById('gateStartLocalBtn').addEventListener('click', () => {
                 openConfirm(
                     'Začít s novou prázdnou databází?',
-                    'Editace bude odemčena bez stažení cloudové zálohy. Pokud později připojíte Google Drive dříve, než vytvoříte poznámky, cloudová záloha bude i tak upřednostněna.',
+                    'Editace bude odemčena bez stažení zálohy. Pokud později připojíte šifrovaný GitHub trezor dříve, než vytvoříte poznámky, cloudová záloha bude i tak upřednostněna.',
                     () => {
                         syncPrefs.cloudInitialized = true;
                         localDb.savePrefs(syncPrefs);
@@ -3704,23 +3901,28 @@ py -m http.server 8765 --bind localhost</pre>
             // Nastavení: Ruční synchronizace
             document.getElementById('syncNowBtn').addEventListener('click', () => performSync(true));
 
-            // Nastavení: Google Drive OAuth přihlášení / odhlášení
-            document.getElementById('gdriveAuthBtn').addEventListener('click', async () => {
+            // Nastavení: Uložení a připojení šifrovaného GitHub trezoru
+            document.getElementById('vaultSaveConnectBtn').addEventListener('click', async () => {
                 const fb = document.getElementById('syncFeedback');
-                if (gdriveProvider.isReady()) {
-                    gdriveProvider.signOut();
-                    updateSyncSettingsUI();
-                    updateSyncIndicator('offline', 'Odpojeno od Google Drive.');
-                    return;
-                }
+                const repo = document.getElementById('vaultRepoInput').value;
+                const token = document.getElementById('vaultTokenInput').value;
+                const passphrase = document.getElementById('vaultPassphraseInput').value;
                 try {
-                    await gdriveProvider.signIn();
+                    vaultProvider.saveCredentials(repo, token, passphrase);
                     updateSyncSettingsUI();
                     await performSync(true);
                 } catch (err) {
-                    fb.textContent = err.message;
+                    fb.textContent = err?.message || 'Nepodařilo se uložit nastavení trezoru.';
                     fb.className = 'feedback-msg err';
                 }
+            });
+
+            document.getElementById('vaultDisconnectBtn').addEventListener('click', () => {
+                vaultProvider.disconnect();
+                document.getElementById('vaultTokenInput').value = '';
+                document.getElementById('vaultPassphraseInput').value = '';
+                updateSyncSettingsUI();
+                updateSyncIndicator('offline', 'Odpojeno od GitHub trezoru.');
             });
 
             // Nastavení: Kopírování příkazů v návodu lokálního serveru
@@ -4004,7 +4206,9 @@ py -m http.server 8765 --bind localhost</pre>
                 hasDirtyChanges: () => hasDirtyChanges(state),
                 isEditingLocked: () => isEditingLocked(),
                 mergeNotariumData,
-                createEmptyData
+                createEmptyData,
+                crypto: NotariumCrypto,
+                setVaultApiBase: (url) => { vaultProvider.apiBase = url; }
             };
         });
     </script>

@@ -27,9 +27,9 @@ class NotariumE2ETest {
     fun fullUserJourneyOfflineOnlineSyncAndUI() {
         // 1. První spuštění na prázdném zařízení: zobrazí se cloud-first zámek a FAB je skrytý
         composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithTag("gate_connect_drive_btn").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("gate_connect_vault_btn").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("gate_connect_drive_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("gate_connect_vault_btn").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("fab_add").fetchSemanticsNodes().isEmpty())
 
         // Potvrzené odemčení bez cloudové zálohy
@@ -88,8 +88,9 @@ class NotariumE2ETest {
         composeRule.onNodeWithTag("zoom_plus_btn").performScrollTo().performClick()
         composeRule.onNodeWithText("105 %").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag("gdrive_connect_btn").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("vault_save_connect_btn").performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Mock Drive").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Google Drive").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Obnovit výchozí ukázková data").fetchSemanticsNodes().isEmpty())
     }
 }

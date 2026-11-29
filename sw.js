@@ -1,4 +1,4 @@
-const CACHE_NAME = 'notarium-pwa-v1';
+const CACHE_NAME = 'notarium-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Nikdy necachovat Google OAuth ani Google Drive API požadavky
+  // Nikdy necachovat externí API požadavky (GitHub API atd.)
   if (url.origin !== self.location.origin || event.request.method !== 'GET') {
     return;
   }

@@ -15,6 +15,8 @@ import com.notarium.app.data.model.PageType
 import com.notarium.app.data.model.SyncStatus
 import com.notarium.app.data.model.TodoItem
 import com.notarium.app.data.model.WrappedPage
+import com.notarium.app.data.sync.VaultConfig
+import com.notarium.app.data.sync.VaultCredentials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +35,10 @@ data class NotariumUiState(
     val activeChapterId: String? = null,
     val activePageId: String? = null,
     val syncStatus: SyncStatus = SyncStatus.OFFLINE,
-    val driveConnected: Boolean = false,
+    val vaultConnected: Boolean = false,
+    val vaultRepo: String = VaultConfig.DEFAULT_REPO,
+    val vaultToken: String = "",
+    val vaultPassphrase: String = "",
     val cloudInitialized: Boolean = false,
     val syncMessage: String? = null,
     val feedbackMessage: String? = null
@@ -66,7 +71,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             val (data, prefs) = repository.loadInitialData()
-            val provider = repository.googleDriveProvider
+            val provider = repository.vaultProvider
             val initialStatus = if (provider.isOnline() && provider.isAuthenticated()) {
                 SyncStatus.SYNCED
             } else {
@@ -80,12 +85,15 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                 activeChapterId = data.chapters.firstOrNull()?.id,
                 activePageId = data.chapters.firstOrNull()?.pages?.firstOrNull()?.id,
                 syncStatus = initialStatus,
-                driveConnected = !prefs.driveAccessToken.isNullOrBlank(),
+                vaultConnected = prefs.vaultCredentials.isReady,
+                vaultRepo = prefs.vaultRepo,
+                vaultToken = prefs.vaultToken,
+                vaultPassphrase = prefs.vaultPassphrase,
                 cloudInitialized = prefs.cloudInitialized || !data.isEmpty(),
                 syncMessage = if (initialStatus == SyncStatus.OFFLINE) {
-                    if (!provider.isAuthenticated()) "Nepřipojeno k Google Drive – stáhněte nejprve zálohu." else "Offline režim"
+                    if (!provider.isAuthenticated()) "Nepřipojeno k trezoru – připojte GitHub trezor pro stažení zálohy." else "Offline režim"
                 } else {
-                    "Synchronizováno s Google Drive"
+                    "Synchronizováno s šifrovaným GitHub trezorem (E2EE)"
                 }
             )
             if (provider.isOnline() && provider.isAuthenticated()) {
@@ -112,7 +120,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun scheduleSync() {
-        val provider = repository.googleDriveProvider
+        val provider = repository.vaultProvider
         if (!provider.isOnline() || !provider.isAuthenticated()) {
             _uiState.update {
                 it.copy(
@@ -120,7 +128,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                     syncMessage = if (!provider.isOnline()) {
                         "Offline – změny jsou uloženy v lokální databázi Room."
                     } else {
-                        "Nepřipojeno k Google Drive – změny jsou uloženy lokálně."
+                        "GitHub trezor není připojen – změny jsou uloženy lokálně."
                     }
                 )
             }
@@ -134,21 +142,21 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun syncNow() {
+    fun syncNow(rollbackOnFailure: Boolean = false) {
         viewModelScope.launch {
             val current = _uiState.value
-            val provider = repository.googleDriveProvider
+            val provider = repository.vaultProvider
             if (!provider.isOnline() || !provider.isAuthenticated()) {
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.OFFLINE,
-                        syncMessage = if (!provider.isOnline()) "Offline režim – čeká se na připojení." else "Nepřipojeno k Google Drive."
+                        syncMessage = if (!provider.isOnline()) "Offline režim – čeká se na připojení." else "Připojte šifrovaný GitHub trezor."
                     )
                 }
                 return@launch
             }
 
-            _uiState.update { it.copy(syncStatus = SyncStatus.SYNCING, syncMessage = "Stahuji zálohu a synchronizuji s Google Drive...") }
+            _uiState.update { it.copy(syncStatus = SyncStatus.SYNCING, syncMessage = "Stahuji, dešifruji a synchronizuji s GitHub trezorem...") }
             val result = repository.sync(current.data, current.cloudInitialized)
             result.fold(
                 onSuccess = { merged ->
@@ -163,20 +171,20 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                             activeChapterId = activeChapId,
                             activePageId = activePageId,
                             cloudInitialized = true,
+                            vaultConnected = true,
                             syncStatus = SyncStatus.SYNCED,
-                            syncMessage = "Uloženo na Google Drive"
+                            syncMessage = "Zašifrováno a uloženo v trezoru (${st.vaultRepo})"
                         )
                     }
                 },
                 onFailure = { err ->
                     val errMsg = err.message ?: ""
-                    if (errMsg.contains("(401)")) {
-                        viewModelScope.launch { repository.setDriveToken(null) }
-                        repository.googleDriveProvider.clearCachedIds()
+                    if (rollbackOnFailure) {
+                        repository.clearVaultCredentials()
                     }
                     _uiState.update {
                         it.copy(
-                            driveConnected = if (errMsg.contains("(401)")) false else it.driveConnected,
+                            vaultConnected = if (rollbackOnFailure) false else it.vaultConnected,
                             syncStatus = SyncStatus.OFFLINE,
                             syncMessage = if (errMsg.isNotBlank() && errMsg != "OFFLINE" && errMsg != "OFFLINE_OR_UNAUTH") {
                                 "Chyba synchronizace: $errMsg"
@@ -657,41 +665,57 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun onGoogleDriveAuthorized(accessToken: String) {
-        repository.googleDriveProvider.clearCachedIds()
+    fun connectVault(repoRaw: String, tokenRaw: String, passphraseRaw: String, rollbackOnFailure: Boolean = false) {
+        val cleanRepo = VaultConfig.normalizeRepo(repoRaw)
+        val cleanToken = tokenRaw.trim()
+        if (!VaultConfig.isValidRepo(cleanRepo)) {
+            _uiState.update {
+                it.copy(syncStatus = SyncStatus.OFFLINE, syncMessage = "Zadejte platný repozitář (např. hoxmarch/vault-notarium).")
+            }
+            return
+        }
+        if (cleanToken.isBlank()) {
+            _uiState.update {
+                it.copy(syncStatus = SyncStatus.OFFLINE, syncMessage = "Zadejte GitHub Personal Access Token.")
+            }
+            return
+        }
+        if (passphraseRaw.isBlank()) {
+            _uiState.update {
+                it.copy(syncStatus = SyncStatus.OFFLINE, syncMessage = "Zadejte šifrovací heslo (E2EE passphrase).")
+            }
+            return
+        }
+
+        val creds = VaultCredentials(repo = cleanRepo, token = cleanToken, passphrase = passphraseRaw)
         _uiState.update {
             it.copy(
-                driveConnected = true,
+                vaultConnected = true,
+                vaultRepo = cleanRepo,
+                vaultToken = cleanToken,
+                vaultPassphrase = passphraseRaw,
                 syncStatus = SyncStatus.SYNCING,
-                syncMessage = "Připojeno k Google Drive – synchronizuji..."
+                syncMessage = "Připojuji se k trezoru $cleanRepo a dešifruji zálohu..."
             )
         }
         viewModelScope.launch {
-            repository.setDriveToken(accessToken)
-            syncNow()
+            repository.setVaultCredentials(creds)
+            syncNow(rollbackOnFailure = rollbackOnFailure)
         }
     }
 
-    fun disconnectGoogleDrive() {
-        repository.googleDriveProvider.clearCachedIds()
+    fun disconnectVault() {
         _uiState.update {
             it.copy(
-                driveConnected = false,
+                vaultConnected = false,
+                vaultToken = "",
+                vaultPassphrase = "",
                 syncStatus = SyncStatus.OFFLINE,
-                syncMessage = "Odpojeno od Google Drive."
+                syncMessage = "Odpojeno od GitHub trezoru."
             )
         }
         viewModelScope.launch {
-            repository.setDriveToken(null)
-        }
-    }
-
-    fun onGoogleDriveAuthError(message: String) {
-        _uiState.update {
-            it.copy(
-                syncStatus = SyncStatus.OFFLINE,
-                syncMessage = "Chyba Google OAuth: $message"
-            )
+            repository.clearVaultCredentials()
         }
     }
 

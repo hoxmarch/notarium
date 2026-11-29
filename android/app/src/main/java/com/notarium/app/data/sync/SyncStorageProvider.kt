@@ -12,21 +12,34 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.net.URLEncoder
+import java.time.Instant
+import java.util.Base64
 
-/**
- * Konfigurace pro produkční Google Drive API v3 (scope: drive.file).
- * Pro ostré nasazení vložte svůj Google OAuth 2.0 Web/Android CLIENT_ID (viz README.md).
- */
-object DriveConfig {
-    const val CLIENT_ID = "819941673712-n085h05cmkk3fupkdq3anf6diitpt5d3.apps.googleusercontent.com"
-    const val PROJECT_ID = "notarium-516119"
-    const val SCOPE_DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
-    const val FOLDER_NAME = "Notarium"
-    const val DATA_FILE_NAME = "notarium-data.json"
+object VaultConfig {
+    const val API_BASE = "https://api.github.com"
+    const val DEFAULT_REPO = "hoxmarch/vault-notarium"
+    const val VAULT_FILE_PATH = "notarium-vault.enc.json"
 
-    fun isConfigured(): Boolean = !CLIENT_ID.startsWith("YOUR_GOOGLE_OAUTH")
+    fun normalizeRepo(raw: String): String = raw
+        .trim()
+        .replace(Regex("^https?://github\\.com/", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\.git$", RegexOption.IGNORE_CASE), "")
+        .trim('/')
+
+    fun isValidRepo(repo: String): Boolean =
+        Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)
 }
+
+data class VaultCredentials(
+    val repo: String = VaultConfig.DEFAULT_REPO,
+    val token: String = "",
+    val passphrase: String = ""
+) {
+    val isReady: Boolean
+        get() = VaultConfig.isValidRepo(repo) && token.isNotBlank() && passphrase.isNotBlank()
+}
+
+class SyncConflictException(message: String = "SYNC_CONFLICT") : IllegalStateException(message)
 
 interface SyncStorageProvider {
     val providerName: String
@@ -37,18 +50,19 @@ interface SyncStorageProvider {
 }
 
 /**
- * Produkční implementace SyncStorageProvider pro Google Drive API v3 (složka Notarium / notarium-data.json).
+ * Produkční implementace SyncStorageProvider pro privátní GitHub repozitář (Contents API)
+ * s klientským End-to-End šifrováním AES-256-GCM + PBKDF2-SHA256.
  */
-class GoogleDriveStorageProvider(
+class GitHubVaultStorageProvider(
     private val context: Context,
-    private val accessTokenProvider: () -> String?
+    private val credentialsProvider: () -> VaultCredentials
 ) : SyncStorageProvider {
 
-    override val providerName: String = "GoogleDriveStorageProvider"
+    override val providerName: String
+        get() = "GitHub Vault (${credentialsProvider().repo})"
 
     private val client = OkHttpClient()
-    @Volatile private var cachedFolderId: String? = null
-    @Volatile private var cachedFileId: String? = null
+    @Volatile private var cachedFileSha: String? = null
 
     override fun isOnline(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -58,166 +72,123 @@ class GoogleDriveStorageProvider(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    override fun isAuthenticated(): Boolean = !accessTokenProvider().isNullOrBlank()
+    override fun isAuthenticated(): Boolean = credentialsProvider().isReady
+
+    fun clearCachedSha() {
+        cachedFileSha = null
+    }
 
     override suspend fun readRemoteData(): NotariumData? = withContext(Dispatchers.IO) {
-        val token = accessTokenProvider() ?: throw IllegalStateException("UNAUTHENTICATED")
+        val creds = credentialsProvider()
+        if (!creds.isReady) throw IllegalStateException("UNAUTHENTICATED")
         if (!isOnline()) throw IllegalStateException("OFFLINE")
 
-        val folderId = ensureFolder(token)
-        val fileId = findDataFile(token, folderId) ?: return@withContext null
-
-        val req = Request.Builder()
-            .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
-            .header("Authorization", "Bearer $token")
-            .get()
-            .build()
+        val url = "${VaultConfig.API_BASE}/repos/${creds.repo}/contents/${VaultConfig.VAULT_FILE_PATH}"
+        val req = baseRequestBuilder(url, creds.token).get().build()
 
         client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IllegalStateException(formatDriveError("Drive read", resp.code, resp.body?.string()))
+            val bodyStr = resp.body?.string()
+            if (resp.code == 404) {
+                verifyRepoAccessible(creds)
+                cachedFileSha = null
+                return@withContext null
             }
-            val body = resp.body?.string() ?: return@withContext null
-            if (body.isBlank()) return@withContext null
-            NotariumJsonCodec.decode(body)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(formatGitHubError("GitHub Vault čtení", resp.code, bodyStr, creds.repo))
+            }
+            if (bodyStr.isNullOrBlank()) return@withContext null
+
+            val fileMeta = JSONObject(bodyStr)
+            val sha = fileMeta.optString("sha").takeIf { it.isNotBlank() }
+            cachedFileSha = sha
+
+            var contentB64 = fileMeta.optString("content", "")
+            if (contentB64.isBlank() && sha != null) {
+                // Fallback pro soubory > 1 MB (Git Blobs API)
+                val blobUrl = "${VaultConfig.API_BASE}/repos/${creds.repo}/git/blobs/$sha"
+                val blobReq = baseRequestBuilder(blobUrl, creds.token).get().build()
+                client.newCall(blobReq).execute().use { blobResp ->
+                    val blobBody = blobResp.body?.string()
+                    if (!blobResp.isSuccessful) {
+                        throw IllegalStateException(formatGitHubError("GitHub Vault blob čtení", blobResp.code, blobBody, creds.repo))
+                    }
+                    contentB64 = JSONObject(blobBody ?: "{}").optString("content", "")
+                }
+            }
+
+            val cleanB64 = contentB64.replace(Regex("\\s+"), "")
+            if (cleanB64.isBlank()) return@withContext null
+
+            val envelopeText = String(Base64.getDecoder().decode(cleanB64), Charsets.UTF_8).trim()
+            if (envelopeText.isBlank()) return@withContext null
+
+            val decryptedJson = NotariumCrypto.decryptJson(envelopeText, creds.passphrase)
+            NotariumJsonCodec.decode(decryptedJson)
         }
     }
 
     override suspend fun writeRemoteData(data: NotariumData) = withContext(Dispatchers.IO) {
-        val token = accessTokenProvider() ?: throw IllegalStateException("UNAUTHENTICATED")
+        val creds = credentialsProvider()
+        if (!creds.isReady) throw IllegalStateException("UNAUTHENTICATED")
         if (!isOnline()) throw IllegalStateException("OFFLINE")
 
-        val folderId = ensureFolder(token)
-        val fileId = findDataFile(token, folderId)
-        val jsonPayload = NotariumJsonCodec.encode(data)
+        val plainJson = NotariumJsonCodec.encode(data)
+        val encryptedEnvelopeJson = NotariumCrypto.encryptJson(plainJson, creds.passphrase)
+        val b64Content = Base64.getEncoder().encodeToString(encryptedEnvelopeJson.toByteArray(Charsets.UTF_8))
 
-        if (fileId != null) {
-            val mediaBody = jsonPayload.toRequestBody("application/json; charset=UTF-8".toMediaType())
-            val req = Request.Builder()
-                .url("https://www.googleapis.com/upload/drive/v3/files/$fileId?uploadType=media&fields=id,modifiedTime")
-                .header("Authorization", "Bearer $token")
-                .patch(mediaBody)
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    throw IllegalStateException(formatDriveError("Drive update", resp.code, resp.body?.string()))
-                }
-            }
-            return@withContext
+        val payload = JSONObject().apply {
+            put("message", "Notarium E2EE sync (${Instant.now()})")
+            put("content", b64Content)
+            cachedFileSha?.let { put("sha", it) }
         }
 
-        val boundary = "notariumAndroidBoundary314159"
-        val metadata = JSONObject().apply {
-            put("name", DriveConfig.DATA_FILE_NAME)
-            put("mimeType", "application/json")
-            put("parents", org.json.JSONArray().put(folderId))
-        }
-
-        val multipartBody = buildString {
-            append("\r\n--").append(boundary).append("\r\n")
-            append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
-            append(metadata.toString())
-            append("\r\n--").append(boundary).append("\r\n")
-            append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
-            append(jsonPayload)
-            append("\r\n--").append(boundary).append("--")
-        }.toRequestBody("multipart/related; boundary=$boundary".toMediaType())
-
-        val req = Request.Builder()
-            .url("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name")
-            .header("Authorization", "Bearer $token")
-            .post(multipartBody)
+        val url = "${VaultConfig.API_BASE}/repos/${creds.repo}/contents/${VaultConfig.VAULT_FILE_PATH}"
+        val req = baseRequestBuilder(url, creds.token)
+            .put(payload.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
             .build()
 
         client.newCall(req).execute().use { resp ->
             val bodyStr = resp.body?.string()
-            if (!resp.isSuccessful) {
-                throw IllegalStateException(formatDriveError("Drive upload", resp.code, bodyStr))
+            if (resp.code == 409 || resp.code == 422) {
+                throw SyncConflictException()
             }
-            if (cachedFileId == null && !bodyStr.isNullOrBlank()) {
-                cachedFileId = JSONObject(bodyStr).optString("id").takeIf { it.isNotBlank() }
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(formatGitHubError("GitHub Vault zápis", resp.code, bodyStr, creds.repo))
+            }
+            if (!bodyStr.isNullOrBlank()) {
+                val newSha = runCatching {
+                    JSONObject(bodyStr).optJSONObject("content")?.optString("sha")
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                if (newSha != null) cachedFileSha = newSha
             }
         }
     }
 
-    fun clearCachedIds() {
-        cachedFolderId = null
-        cachedFileId = null
+    private fun verifyRepoAccessible(creds: VaultCredentials) {
+        val repoUrl = "${VaultConfig.API_BASE}/repos/${creds.repo}"
+        val req = baseRequestBuilder(repoUrl, creds.token).get().build()
+        client.newCall(req).execute().use { resp ->
+            val bodyStr = resp.body?.string()
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(formatGitHubError("Repozitář ${creds.repo} není dostupný", resp.code, bodyStr, creds.repo))
+            }
+        }
     }
 
-    private fun formatDriveError(op: String, code: Int, body: String?): String {
+    private fun baseRequestBuilder(url: String, token: String): Request.Builder =
+        Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("Cache-Control", "no-cache")
+
+    private fun formatGitHubError(op: String, code: Int, body: String?, repo: String): String {
+        if (code == 401) return "$op (401): Neplatný nebo expirovaný GitHub token."
+        if (code == 403) return "$op (403): Token nemá oprávnění Contents (Read and write) pro $repo."
         val detail = runCatching {
-            body?.let { JSONObject(it).optJSONObject("error")?.optString("message") }
+            body?.let { JSONObject(it).optString("message") }
         }.getOrNull()?.takeIf { it.isNotBlank() }
         return if (detail != null) "$op ($code): $detail" else "$op ($code)"
-    }
-
-    private fun ensureFolder(token: String): String {
-        cachedFolderId?.let { return it }
-        val query = URLEncoder.encode(
-            "name='${DriveConfig.FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false",
-            "UTF-8"
-        )
-        val listReq = Request.Builder()
-            .url("https://www.googleapis.com/drive/v3/files?q=$query&fields=files(id,name)&spaces=drive")
-            .header("Authorization", "Bearer $token")
-            .get()
-            .build()
-
-        client.newCall(listReq).execute().use { resp ->
-            val body = resp.body?.string()
-            if (!resp.isSuccessful) throw IllegalStateException(formatDriveError("Drive folder lookup", resp.code, body))
-            val files = JSONObject(body ?: "{}").optJSONArray("files")
-            if (files != null && files.length() > 0) {
-                val id = files.getJSONObject(0).getString("id")
-                cachedFolderId = id
-                return id
-            }
-        }
-
-        val createMeta = JSONObject()
-            .put("name", DriveConfig.FOLDER_NAME)
-            .put("mimeType", "application/vnd.google-apps.folder")
-            .toString()
-            .toRequestBody("application/json; charset=UTF-8".toMediaType())
-
-        val createReq = Request.Builder()
-            .url("https://www.googleapis.com/drive/v3/files?fields=id,name")
-            .header("Authorization", "Bearer $token")
-            .post(createMeta)
-            .build()
-
-        client.newCall(createReq).execute().use { resp ->
-            val body = resp.body?.string()
-            if (!resp.isSuccessful) throw IllegalStateException(formatDriveError("Drive folder create", resp.code, body))
-            val id = JSONObject(body ?: "{}").getString("id")
-            cachedFolderId = id
-            return id
-        }
-    }
-
-    private fun findDataFile(token: String, folderId: String): String? {
-        cachedFileId?.let { return it }
-        val query = URLEncoder.encode(
-            "name='${DriveConfig.DATA_FILE_NAME}' and '$folderId' in parents and trashed=false",
-            "UTF-8"
-        )
-        val req = Request.Builder()
-            .url("https://www.googleapis.com/drive/v3/files?q=$query&fields=files(id,name)&spaces=drive")
-            .header("Authorization", "Bearer $token")
-            .get()
-            .build()
-
-        client.newCall(req).execute().use { resp ->
-            val body = resp.body?.string()
-            if (!resp.isSuccessful) throw IllegalStateException(formatDriveError("Drive file lookup", resp.code, body))
-            val files = JSONObject(body ?: "{}").optJSONArray("files")
-            if (files != null && files.length() > 0) {
-                val id = files.getJSONObject(0).getString("id")
-                cachedFileId = id
-                return id
-            }
-        }
-        return null
     }
 }

@@ -475,10 +475,11 @@ def run_tests():
         assert cdp.eval_js("return document.documentElement.getAttribute('data-theme');") == "peach"
         print("[PASS] 6. Přepínání všech 4 témat a Export / Import JSON")
 
-        # 7. Ověření absence Resetu / Mock Drive, přítomnosti Google Drive OAuth a offline perzistence (IndexedDB)
+        # 7. Ověření absence Resetu / Mock Drive / Google Drive, přítomnosti GitHub Vault E2EE a offline perzistence (IndexedDB)
         assert cdp.eval_js("return document.getElementById('resetDemoBtn') === null;"), "Tlačítko Reset nebylo odstraněno"
         assert cdp.eval_js("return document.getElementById('syncProviderSelect') === null;"), "Přepínač Mock Drive nebyl odstraněn"
-        assert cdp.eval_js("return document.getElementById('gdriveAuthBtn') !== null;"), "Tlačítko Připojit Google Drive chybí"
+        assert cdp.eval_js("return document.getElementById('gdriveAuthBtn') === null;"), "Google Drive OAuth nebylo odstraněno"
+        assert cdp.eval_js("return document.getElementById('vaultSaveConnectBtn') !== null;"), "Tlačítko GitHub trezoru chybí"
 
         cdp.send("Network.emulateNetworkConditions", {
             "offline": True,
@@ -519,7 +520,89 @@ def run_tests():
             timeout=5.0,
             msg="Offline změna se neobnovila z IndexedDB po reloadu",
         )
-        print("[PASS] 7. Bez Mock Drive / Reset, Google Drive OAuth připraveno a offline perzistence v IndexedDB ověřena")
+        print("[PASS] 7. Bez Google Drive / Mock Drive / Reset a offline perzistence v IndexedDB ověřena")
+
+        # 8. E2EE GitHub trezor: šifrovaný upload, kontrola absence plaintextu na serveru, trvalé přihlášení a obnova na novém zařízení
+        api_base = f"http://127.0.0.1:{port}/mock-github"
+        mock_token = "test_github_pat_notarium_123"
+        passphrase = "TajnéHesloPřílišŽluťoučký2026!"
+
+        cdp.eval_js(f"""
+            window.__NOTARIUM__.setVaultApiBase({json.dumps(api_base)});
+            document.getElementById('navSettingsBtn').click();
+            document.getElementById('vaultRepoInput').value = 'hoxmarch/vault-notarium';
+            document.getElementById('vaultTokenInput').value = {json.dumps(mock_token)};
+            document.getElementById('vaultPassphraseInput').value = {json.dumps(passphrase)};
+            document.getElementById('vaultSaveConnectBtn').click();
+        """)
+        wait_for(
+            lambda: cdp.eval_js("return document.getElementById('statusText').textContent === 'Uloženo v trezoru (E2EE)';"),
+            timeout=8.0,
+            msg="Šifrovaná synchronizace do GitHub trezoru selhala",
+        )
+
+        # Ověřit přímo na serveru, že uložený soubor je zašifrovaný AES-256-GCM a neobsahuje plaintext
+        req = urllib.request.Request(
+            f"{api_base}/repos/hoxmarch/vault-notarium/contents/notarium-vault.enc.json",
+            headers={"Authorization": f"Bearer {mock_token}"},
+        )
+        with urllib.request.urlopen(req, timeout=4) as r:
+            gh_meta = json.loads(r.read().decode("utf-8"))
+        envelope_raw = base64.b64decode(gh_meta["content"]).decode("utf-8")
+        envelope_obj = json.loads(envelope_raw)
+        assert envelope_obj["v"] == 1 and envelope_obj["alg"] == "AES-256-GCM" and envelope_obj["kdf"] == "PBKDF2-SHA256"
+        assert "Offline IndexedDB Kapitola" not in envelope_raw, "Server obdržel nešifrovaný plaintext!"
+        assert "Poznámka uložená lokálně" not in envelope_raw, "Server obdržel nešifrovaný obsah!"
+
+        # Ověřit trvalé přihlášení po reloadu (localStorage)
+        cdp.send("Page.reload", {"ignoreCache": True})
+        wait_for(
+            lambda: cdp.eval_js("return Boolean(window.__NOTARIUM__ && document.getElementById('vaultAccountLabel').textContent.includes('Připojeno trvale'));"),
+            timeout=5.0,
+            msg="Trvalé přihlášení nepřežilo reload stránky",
+        )
+
+        # Simulace nového zařízení (smazání localStorage + IndexedDB) -> špatné heslo musí zůstat zamčené -> správné heslo rozšifruje a obnoví
+        cdp.eval_js("""
+            localStorage.clear();
+            await new Promise((res) => {
+                const del = indexedDB.deleteDatabase('NotariumDB');
+                del.onsuccess = del.onerror = del.onblocked = () => res();
+            });
+        """)
+        cdp.send("Page.reload", {"ignoreCache": True})
+        wait_for(
+            lambda: cdp.eval_js("return Boolean(window.__NOTARIUM__ && window.__NOTARIUM__.isEditingLocked());"),
+            timeout=5.0,
+            msg="Nové zařízení se nezamklo na cloud-first obrazovce",
+        )
+
+        # Pokus se špatným heslem -> musí selhat a neodemknout editaci
+        cdp.eval_js(f"""
+            window.__NOTARIUM__.setVaultApiBase({json.dumps(api_base)});
+            document.getElementById('gateRepoInput').value = 'hoxmarch/vault-notarium';
+            document.getElementById('gateTokenInput').value = {json.dumps(mock_token)};
+            document.getElementById('gatePassphraseInput').value = 'SpatneHeslo999';
+            document.getElementById('gateConnectVaultBtn').click();
+        """)
+        wait_for(
+            lambda: cdp.eval_js("return document.getElementById('gateFeedback').textContent.includes('rozšifrovat');"),
+            timeout=8.0,
+            msg="Špatné šifrovací heslo nebylo odmítnuto",
+        )
+        assert cdp.eval_js("return window.__NOTARIUM__.isEditingLocked();"), "Po chybném hesle se editace nesmí odemknout!"
+
+        # Pokus se správným heslem -> stáhne, rozšifruje, odemkne a obnoví poznámky
+        cdp.eval_js(f"""
+            document.getElementById('gatePassphraseInput').value = {json.dumps(passphrase)};
+            document.getElementById('gateConnectVaultBtn').click();
+        """)
+        wait_for(
+            lambda: cdp.eval_js("return !window.__NOTARIUM__.isEditingLocked() && document.getElementById('chapterList').textContent.includes('Offline IndexedDB Kapitola');"),
+            timeout=8.0,
+            msg="Stažené a rozšifrované poznámky se neobnovily na novém zařízení",
+        )
+        print("[PASS] 8. E2EE GitHub trezor (AES-256-GCM), trvalé přihlášení, odmítnutí chybného hesla a obnova na novém zařízení")
         print("\nVŠECHNY WEBOVÉ E2E TESTY PROŠLY ÚSPĚŠNĚ!")
 
     finally:

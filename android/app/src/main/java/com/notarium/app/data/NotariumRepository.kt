@@ -19,8 +19,10 @@ import com.notarium.app.data.model.Page
 import com.notarium.app.data.model.PageType
 import com.notarium.app.data.model.TodoItem
 import com.notarium.app.data.model.WrappedPage
-import com.notarium.app.data.sync.GoogleDriveStorageProvider
+import com.notarium.app.data.sync.GitHubVaultStorageProvider
 import com.notarium.app.data.sync.NotariumMerger
+import com.notarium.app.data.sync.SyncConflictException
+import com.notarium.app.data.sync.VaultCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -32,13 +34,13 @@ class NotariumRepository(context: Context) {
     val prefs = PreferencesRepository(context)
 
     @Volatile
-    private var cachedDriveToken: String? = null
+    private var cachedVaultCredentials: VaultCredentials = VaultCredentials()
 
-    val googleDriveProvider = GoogleDriveStorageProvider(context) { cachedDriveToken }
+    val vaultProvider = GitHubVaultStorageProvider(context) { cachedVaultCredentials }
 
     suspend fun loadInitialData(): Pair<NotariumData, AppPreferences> = withContext(Dispatchers.IO) {
         var currentPrefs = prefs.current()
-        cachedDriveToken = currentPrefs.driveAccessToken
+        cachedVaultCredentials = currentPrefs.vaultCredentials
 
         val existingCount = dao.countChapters() + dao.countPages()
         val data = if (existingCount == 0) {
@@ -63,50 +65,66 @@ class NotariumRepository(context: Context) {
         prefs.setTheme(data.theme)
     }
 
-    suspend fun setDriveToken(token: String?) {
-        cachedDriveToken = token
-        prefs.setDriveAccessToken(token)
+    suspend fun setVaultCredentials(creds: VaultCredentials) {
+        cachedVaultCredentials = creds
+        vaultProvider.clearCachedSha()
+        prefs.setVaultCredentials(creds)
+    }
+
+    suspend fun clearVaultCredentials() {
+        cachedVaultCredentials = VaultCredentials(repo = cachedVaultCredentials.repo)
+        vaultProvider.clearCachedSha()
+        prefs.clearVaultCredentials()
     }
 
     suspend fun sync(localData: NotariumData, cloudInitialized: Boolean): Result<NotariumData> =
         withContext(Dispatchers.IO) {
-            if (!googleDriveProvider.isOnline() || !googleDriveProvider.isAuthenticated()) {
+            if (!vaultProvider.isOnline() || !vaultProvider.isAuthenticated()) {
                 return@withContext Result.failure(IllegalStateException("OFFLINE_OR_UNAUTH"))
             }
             runCatching {
-                val localPristine = !cloudInitialized || (localData.isEmpty() && !localData.hasDirtyChanges())
-                val remote = googleDriveProvider.readRemoteData()
+                suspend fun runSyncPass(): NotariumData {
+                    val localPristine = !cloudInitialized || (localData.isEmpty() && !localData.hasDirtyChanges())
+                    val remote = vaultProvider.readRemoteData()
 
-                if (remote != null && localPristine) {
-                    // Nové zařízení / prázdná DB: převezmeme cloudovou zálohu 1:1 bez přepisování cloudu
-                    val adopted = NotariumMerger.clearDirty(remote)
-                    saveToRoom(adopted)
-                    prefs.setTheme(adopted.theme)
-                    prefs.markCloudInitialized()
-                    prefs.setLastSyncAt(Instant.now().toString())
-                    return@runCatching adopted
-                }
-
-                if (remote == null && localPristine) {
-                    // První zařízení bez existující cloudové zálohy -> odemkneme editaci bez prázdného přepisu
-                    prefs.markCloudInitialized()
-                    prefs.setLastSyncAt(Instant.now().toString())
-                    if (!localData.isEmpty()) {
-                        val cleaned = NotariumMerger.clearDirty(localData)
-                        googleDriveProvider.writeRemoteData(cleaned)
-                        saveToRoom(cleaned)
-                        return@runCatching cleaned
+                    if (remote != null && localPristine) {
+                        // Nové zařízení / prázdná DB: převezmeme rozšifrovanou cloudovou zálohu 1:1 bez přepisování cloudu
+                        val adopted = NotariumMerger.clearDirty(remote)
+                        saveToRoom(adopted)
+                        prefs.setTheme(adopted.theme)
+                        prefs.markCloudInitialized()
+                        prefs.setLastSyncAt(Instant.now().toString())
+                        return adopted
                     }
-                    return@runCatching localData
+
+                    if (remote == null && localPristine) {
+                        // První zařízení bez existující cloudové zálohy -> odemkneme editaci bez prázdného přepisu
+                        prefs.markCloudInitialized()
+                        prefs.setLastSyncAt(Instant.now().toString())
+                        if (!localData.isEmpty()) {
+                            val cleaned = NotariumMerger.clearDirty(localData)
+                            vaultProvider.writeRemoteData(cleaned)
+                            saveToRoom(cleaned)
+                            return cleaned
+                        }
+                        return localData
+                    }
+
+                    val merged = NotariumMerger.merge(localData, remote)
+                    vaultProvider.writeRemoteData(merged)
+                    saveToRoom(merged)
+                    prefs.setTheme(merged.theme)
+                    prefs.markCloudInitialized()
+                    prefs.setLastSyncAt(Instant.now().toString())
+                    return merged
                 }
 
-                val merged = NotariumMerger.merge(localData, remote)
-                googleDriveProvider.writeRemoteData(merged)
-                saveToRoom(merged)
-                prefs.setTheme(merged.theme)
-                prefs.markCloudInitialized()
-                prefs.setLastSyncAt(Instant.now().toString())
-                merged
+                try {
+                    runSyncPass()
+                } catch (_: SyncConflictException) {
+                    // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme a zkusíme znovu
+                    runSyncPass()
+                }
             }
         }
 
