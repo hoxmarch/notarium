@@ -1,9 +1,11 @@
 # Keystores, local credentials and local user data
 *.jks
 *.keystore
+*client_secret*.json
 android/keystore.properties
 android/local.properties
 notarium-data.json
+Notarium - zadání/
 
 # Build outputs and IDE files
 android/.gradle/
@@ -11,6 +13,10 @@ android/.kotlin/
 android/.idea/
 android/build/
 android/app/build/
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
 *.iml
 .DS_Store
 __pycache__/

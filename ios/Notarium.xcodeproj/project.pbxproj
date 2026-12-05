@@ -1,0 +1,568 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* NotariumApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000001 /* NotariumApp.swift */; };
+		AA0000020000000000000001 /* NotariumModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* NotariumModels.swift */; };
+		AA0000030000000000000001 /* NotariumCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000030000000000000001 /* NotariumCrypto.swift */; };
+		AA0000040000000000000001 /* NotariumMerger.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000040000000000000001 /* NotariumMerger.swift */; };
+		AA0000050000000000000001 /* GitHubVaultProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000050000000000000001 /* GitHubVaultProvider.swift */; };
+		AA0000060000000000000001 /* NotariumStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000060000000000000001 /* NotariumStore.swift */; };
+		AA0000070000000000000001 /* NotariumTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000070000000000000001 /* NotariumTheme.swift */; };
+		AA0000080000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000080000000000000001 /* ContentView.swift */; };
+		AA0000090000000000000001 /* PagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000090000000000000001 /* PagesView.swift */; };
+		AA00000A0000000000000001 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000A0000000000000001 /* EditorView.swift */; };
+		AA00000B0000000000000001 /* ArchiveTrashViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000B0000000000000001 /* ArchiveTrashViews.swift */; };
+		AA00000C0000000000000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000C0000000000000001 /* SettingsView.swift */; };
+		AA00000D0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB00000D0000000000000001 /* Assets.xcassets */; };
+		AA00000E0000000000000001 /* NotariumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000F0000000000000001 /* NotariumTests.swift */; };
+		AA00000F0000000000000001 /* NotariumUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000110000000000000001 /* NotariumUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AB0000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EE0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EE0000010000000000000001;
+			remoteInfo = Notarium;
+		};
+		AB0000020000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EE0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EE0000010000000000000001;
+			remoteInfo = Notarium;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		BB0000000000000000000001 /* Notarium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Notarium.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000010000000000000001 /* NotariumApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumApp.swift; sourceTree = "<group>"; };
+		BB0000020000000000000001 /* NotariumModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumModels.swift; sourceTree = "<group>"; };
+		BB0000030000000000000001 /* NotariumCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumCrypto.swift; sourceTree = "<group>"; };
+		BB0000040000000000000001 /* NotariumMerger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumMerger.swift; sourceTree = "<group>"; };
+		BB0000050000000000000001 /* GitHubVaultProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubVaultProvider.swift; sourceTree = "<group>"; };
+		BB0000060000000000000001 /* NotariumStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumStore.swift; sourceTree = "<group>"; };
+		BB0000070000000000000001 /* NotariumTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumTheme.swift; sourceTree = "<group>"; };
+		BB0000080000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		BB0000090000000000000001 /* PagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagesView.swift; sourceTree = "<group>"; };
+		BB00000A0000000000000001 /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		BB00000B0000000000000001 /* ArchiveTrashViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveTrashViews.swift; sourceTree = "<group>"; };
+		BB00000C0000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BB00000D0000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB00000E0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB00000F0000000000000001 /* NotariumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumTests.swift; sourceTree = "<group>"; };
+		BB0000100000000000000001 /* NotariumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotariumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000110000000000000001 /* NotariumUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotariumUITests.swift; sourceTree = "<group>"; };
+		BB0000120000000000000001 /* NotariumUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotariumUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CC0000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000040000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000070000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		DD0000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				DD0000010000000000000001 /* Notarium */,
+				DD0000090000000000000001 /* NotariumTests */,
+				DD00000A0000000000000001 /* NotariumUITests */,
+				DD0000020000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000001 /* Notarium */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000001 /* NotariumApp.swift */,
+				BB00000D0000000000000001 /* Assets.xcassets */,
+				BB00000E0000000000000001 /* Info.plist */,
+				DD0000030000000000000001 /* Models */,
+				DD0000040000000000000001 /* Crypto */,
+				DD0000050000000000000001 /* Sync */,
+				DD0000060000000000000001 /* Storage */,
+				DD0000070000000000000001 /* Theme */,
+				DD0000080000000000000001 /* Views */,
+			);
+			path = Notarium;
+			sourceTree = "<group>";
+		};
+		DD0000020000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000001 /* Notarium.app */,
+				BB0000100000000000000001 /* NotariumTests.xctest */,
+				BB0000120000000000000001 /* NotariumUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DD0000030000000000000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000020000000000000001 /* NotariumModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		DD0000040000000000000001 /* Crypto */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000030000000000000001 /* NotariumCrypto.swift */,
+			);
+			path = Crypto;
+			sourceTree = "<group>";
+		};
+		DD0000050000000000000001 /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000040000000000000001 /* NotariumMerger.swift */,
+				BB0000050000000000000001 /* GitHubVaultProvider.swift */,
+			);
+			path = Sync;
+			sourceTree = "<group>";
+		};
+		DD0000060000000000000001 /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000060000000000000001 /* NotariumStore.swift */,
+			);
+			path = Storage;
+			sourceTree = "<group>";
+		};
+		DD0000070000000000000001 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000070000000000000001 /* NotariumTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		DD0000080000000000000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000080000000000000001 /* ContentView.swift */,
+				BB0000090000000000000001 /* PagesView.swift */,
+				BB00000A0000000000000001 /* EditorView.swift */,
+				BB00000B0000000000000001 /* ArchiveTrashViews.swift */,
+				BB00000C0000000000000001 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		DD0000090000000000000001 /* NotariumTests */ = {
+			isa = PBXGroup;
+			children = (
+				BB00000F0000000000000001 /* NotariumTests.swift */,
+			);
+			path = NotariumTests;
+			sourceTree = "<group>";
+		};
+		DD00000A0000000000000001 /* NotariumUITests */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000110000000000000001 /* NotariumUITests.swift */,
+			);
+			path = NotariumUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EE0000010000000000000001 /* Notarium */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF0000020000000000000001 /* Build configuration list for PBXNativeTarget "Notarium" */;
+			buildPhases = (
+				CC0000020000000000000001 /* Sources */,
+				CC0000010000000000000001 /* Frameworks */,
+				CC0000030000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Notarium;
+			productName = Notarium;
+			productReference = BB0000000000000000000001 /* Notarium.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EE0000020000000000000001 /* NotariumTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF0000070000000000000001 /* Build configuration list for PBXNativeTarget "NotariumTests" */;
+			buildPhases = (
+				CC0000050000000000000001 /* Sources */,
+				CC0000040000000000000001 /* Frameworks */,
+				CC0000060000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AD0000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = NotariumTests;
+			productName = NotariumTests;
+			productReference = BB0000100000000000000001 /* NotariumTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		EE0000030000000000000001 /* NotariumUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF00000A0000000000000001 /* Build configuration list for PBXNativeTarget "NotariumUITests" */;
+			buildPhases = (
+				CC0000080000000000000001 /* Sources */,
+				CC0000070000000000000001 /* Frameworks */,
+				CC0000090000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AD0000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = NotariumUITests;
+			productName = NotariumUITests;
+			productReference = BB0000120000000000000001 /* NotariumUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EE0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					EE0000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					EE0000020000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = EE0000010000000000000001;
+					};
+					EE0000030000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = EE0000010000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = FF0000010000000000000001 /* Build configuration list for PBXProject "Notarium" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = cs;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				cs,
+				en,
+				Base,
+			);
+			mainGroup = DD0000000000000000000001;
+			productRefGroup = DD0000020000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EE0000010000000000000001 /* Notarium */,
+				EE0000020000000000000001 /* NotariumTests */,
+				EE0000030000000000000001 /* NotariumUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CC0000030000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA00000D0000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000060000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000090000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CC0000020000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000001 /* NotariumApp.swift in Sources */,
+				AA0000020000000000000001 /* NotariumModels.swift in Sources */,
+				AA0000030000000000000001 /* NotariumCrypto.swift in Sources */,
+				AA0000040000000000000001 /* NotariumMerger.swift in Sources */,
+				AA0000050000000000000001 /* GitHubVaultProvider.swift in Sources */,
+				AA0000060000000000000001 /* NotariumStore.swift in Sources */,
+				AA0000070000000000000001 /* NotariumTheme.swift in Sources */,
+				AA0000080000000000000001 /* ContentView.swift in Sources */,
+				AA0000090000000000000001 /* PagesView.swift in Sources */,
+				AA00000A0000000000000001 /* EditorView.swift in Sources */,
+				AA00000B0000000000000001 /* ArchiveTrashViews.swift in Sources */,
+				AA00000C0000000000000001 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000050000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA00000E0000000000000001 /* NotariumTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000080000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA00000F0000000000000001 /* NotariumUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AD0000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EE0000010000000000000001 /* Notarium */;
+			targetProxy = AB0000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		AD0000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EE0000010000000000000001 /* Notarium */;
+			targetProxy = AB0000020000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		FF0000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FF0000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FF0000050000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Notarium/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FF0000060000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Notarium/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		FF0000080000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.appTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Notarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Notarium";
+			};
+			name = Debug;
+		};
+		FF0000090000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.appTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Notarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Notarium";
+			};
+			name = Release;
+		};
+		FF00000B0000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.appUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Notarium;
+			};
+			name = Debug;
+		};
+		FF00000C0000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notarium.appUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Notarium;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FF0000010000000000000001 /* Build configuration list for PBXProject "Notarium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000030000000000000001 /* Debug */,
+				FF0000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF0000020000000000000001 /* Build configuration list for PBXNativeTarget "Notarium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000050000000000000001 /* Debug */,
+				FF0000060000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF0000070000000000000001 /* Build configuration list for PBXNativeTarget "NotariumTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000080000000000000001 /* Debug */,
+				FF0000090000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF00000A0000000000000001 /* Build configuration list for PBXNativeTarget "NotariumUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF00000B0000000000000001 /* Debug */,
+				FF00000C0000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EE0000000000000000000001 /* Project object */;
+}
