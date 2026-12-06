@@ -212,4 +212,128 @@ class NotariumSyncTest {
         assertFalse("Starší připnutá stránka musí být automaticky odepnuta", pages[1].pinned)
         assertEquals(1, pages[1].order)
     }
+
+    @Test
+    fun dirtyLocalEditNeverOverwrittenByNewerRemoteCreatesConflictCopy() {
+        val localOlderTs = "2026-12-01T10:00:00Z"
+        val remoteNewerTs = "2026-12-01T12:00:00Z"
+
+        val local = NotariumData(
+            updatedAt = localOlderTs,
+            theme = NotariumThemeMode.OCEAN,
+            themeDirty = true,
+            chapters = listOf(
+                Chapter(
+                    id = "c1",
+                    title = "Pracovní",
+                    order = 0,
+                    updatedAt = localOlderTs,
+                    dirty = true,
+                    pages = listOf(
+                        Page(
+                            id = "p1",
+                            title = "Rozpracovaná poznámka",
+                            type = PageType.TEXT,
+                            content = "Lokální text psaný během synchronizace",
+                            order = 0,
+                            updatedAt = localOlderTs,
+                            dirty = true
+                        )
+                    )
+                )
+            )
+        )
+
+        val remote = NotariumData(
+            updatedAt = remoteNewerTs,
+            theme = NotariumThemeMode.MIDNIGHT,
+            chapters = listOf(
+                Chapter(
+                    id = "c1",
+                    title = "Pracovní",
+                    order = 0,
+                    updatedAt = remoteNewerTs,
+                    pages = listOf(
+                        Page(
+                            id = "p1",
+                            title = "Rozpracovaná poznámka",
+                            type = PageType.TEXT,
+                            content = "Novější obsah ze serveru",
+                            order = 0,
+                            updatedAt = remoteNewerTs
+                        )
+                    )
+                )
+            )
+        )
+
+        val merged = NotariumMerger.merge(local, remote)
+        assertEquals(NotariumThemeMode.OCEAN, merged.theme)
+        val pages = merged.chapters.first().pages
+        assertEquals(2, pages.size)
+        val primary = pages.first { it.id == "p1" }
+        val conflict = pages.first { it.id != "p1" }
+        assertEquals("Lokální text psaný během synchronizace", primary.content)
+        assertTrue(conflict.title.contains("(konflikt ze serveru)"))
+        assertEquals("Novější obsah ze serveru", conflict.content)
+        assertFalse(conflict.pinned)
+    }
+
+    @Test
+    fun preserveLocalDirtyKeepsUnsyncedEditsWhileAdoptingRemoteChapters() {
+        val t1 = "2026-12-01T10:00:00Z"
+        val t2 = "2026-12-01T10:05:00Z"
+
+        val liveLocal = NotariumData(
+            updatedAt = t2,
+            chapters = listOf(
+                Chapter(
+                    id = "c1",
+                    title = "Moje",
+                    order = 0,
+                    updatedAt = t2,
+                    dirty = true,
+                    pages = listOf(
+                        Page(id = "p1", title = "Živá editace", content = "Dopsáno za běhu", updatedAt = t2, dirty = true)
+                    )
+                )
+            )
+        )
+        val remote = NotariumData(
+            updatedAt = t1,
+            chapters = listOf(
+                Chapter(
+                    id = "c1",
+                    title = "Moje",
+                    order = 0,
+                    updatedAt = t1,
+                    pages = listOf(Page(id = "p1", title = "Živá editace", content = "Starý obsah", updatedAt = t1))
+                ),
+                Chapter(
+                    id = "c-remote",
+                    title = "Nová ze serveru",
+                    order = 1,
+                    updatedAt = t1,
+                    pages = listOf(Page(id = "p-r", title = "Serverová", content = "Obsah", updatedAt = t1))
+                )
+            )
+        )
+
+        val merged = NotariumMerger.merge(liveLocal, remote, preserveLocalDirty = true)
+        assertEquals(2, merged.chapters.size)
+        val localPage = merged.chapters.first { it.id == "c1" }.pages.first { it.id == "p1" }
+        assertEquals("Dopsáno za běhu", localPage.content)
+        assertTrue("Rozpracovaná lokální úprava musí zůstat označená jako dirty pro navazující sync", localPage.dirty)
+        assertTrue(merged.chapters.any { it.id == "c-remote" })
+    }
+
+    @Test
+    fun allEightThemesRoundTripThroughJsonCodec() {
+        assertEquals(8, NotariumThemeMode.entries.size)
+        for (mode in NotariumThemeMode.entries) {
+            val data = NotariumData(theme = mode)
+            val decoded = NotariumJsonCodec.decode(NotariumJsonCodec.encode(data))
+            assertEquals("Téma ${mode.wireValue} musí projít JSON serializací", mode, decoded.theme)
+        }
+    }
 }

@@ -73,6 +73,64 @@
             --danger-soft: rgba(248, 113, 113, 0.14);
         }
 
+        [data-theme="ocean"] {
+            --bg-cream: #F4F8FC;
+            --bg-beige: #E8F1FA;
+            --bg-surface: #FFFFFF;
+            --border-sand: #D2E2F2;
+            --accent-primary: #2563EB;
+            --accent-hover: #1D4ED8;
+            --accent-soft: rgba(37, 99, 235, 0.14);
+            --accent-ring: rgba(37, 99, 235, 0.28);
+            --text-primary: #172538;
+            --text-muted: #5B6F88;
+        }
+
+        [data-theme="lavender"] {
+            --bg-cream: #F7F5FF;
+            --bg-beige: #ECE7FE;
+            --bg-surface: #FFFFFF;
+            --border-sand: #DDD6FE;
+            --accent-primary: #7C3AED;
+            --accent-hover: #6D28D9;
+            --accent-soft: rgba(124, 58, 237, 0.14);
+            --accent-ring: rgba(124, 58, 237, 0.28);
+            --text-primary: #241B38;
+            --text-muted: #6C608A;
+        }
+
+        [data-theme="midnight"] {
+            --bg-cream: #0F172A;
+            --bg-beige: #162036;
+            --bg-surface: #1E293B;
+            --border-sand: #334155;
+            --accent-primary: #38BDF8;
+            --accent-hover: #7DD3FC;
+            --accent-soft: rgba(56, 189, 248, 0.16);
+            --accent-ring: rgba(56, 189, 248, 0.30);
+            --text-primary: #F1F5F9;
+            --text-muted: #94A3B8;
+            --danger: #F87171;
+            --danger-hover: #EF4444;
+            --danger-soft: rgba(248, 113, 113, 0.15);
+        }
+
+        [data-theme="emerald"] {
+            --bg-cream: #0D1B17;
+            --bg-beige: #12241E;
+            --bg-surface: #172E26;
+            --border-sand: #26463B;
+            --accent-primary: #10B981;
+            --accent-hover: #34D399;
+            --accent-soft: rgba(16, 185, 129, 0.18);
+            --accent-ring: rgba(16, 185, 129, 0.32);
+            --text-primary: #ECFDF5;
+            --text-muted: #8EB3A5;
+            --danger: #F87171;
+            --danger-hover: #EF4444;
+            --danger-soft: rgba(248, 113, 113, 0.15);
+        }
+
         *, *::before, *::after {
             box-sizing: border-box;
         }
@@ -1155,6 +1213,85 @@
             padding: 18px;
             margin-bottom: 14px;
         }
+        .version-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 9999px;
+            background: var(--accent-soft);
+            color: var(--accent-primary);
+            letter-spacing: 0.02em;
+            flex-shrink: 0;
+        }
+        .theme-combo-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-sand);
+        }
+        .theme-select {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--bg-cream);
+            border: 1px solid var(--border-sand);
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+            cursor: pointer;
+        }
+        .theme-select:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-ring);
+        }
+        .secret-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .secret-input-wrap .vault-input {
+            padding-right: 68px;
+        }
+        .masked-secret {
+            -webkit-text-security: disc;
+            text-security: disc;
+        }
+        .secret-toggle-btn {
+            position: absolute;
+            right: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: var(--bg-beige);
+        }
+        .secret-toggle-btn:hover {
+            color: var(--accent-primary);
+        }
+        .todo-actions {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .todo-move-btn {
+            padding: 4px;
+            border-radius: 6px;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+        }
+        .todo-move-btn:hover {
+            background: var(--bg-beige);
+            color: var(--accent-primary);
+        }
         .sync-select {
             padding: 8px 12px;
             border-radius: 10px;
@@ -1368,6 +1505,7 @@
                     <img alt="Notarium" src="data:image/png;base64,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">
                 </div>
                 <span class="brand-title">Notarium</span>
+                <span id="appVersionBadge" class="version-badge">v1.1.0</span>
             </div>
 
             <!-- Drobečková navigace (Kapitola > Stránka) -->
@@ -1407,7 +1545,7 @@
                 </div>
 
                 <div id="newChapterBox" class="new-chapter-box hidden">
-                    <input id="newChapterInput" type="text" placeholder="Název kapitoly..." class="new-chapter-input">
+                    <input id="newChapterInput" type="text" name="notarium-new-chapter" placeholder="Název kapitoly..." class="new-chapter-input" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none">
                 </div>
 
                 <nav id="chapterList" class="chapter-list" aria-label="Seznam kapitol"></nav>
@@ -1519,9 +1657,9 @@
 
             <!-- Samotná plocha pro psaní -->
             <div id="editorContainer" class="editor-container">
-                <input id="pageTitleInput" type="text" placeholder="Název stránky..." class="page-title-input">
+                <input id="pageTitleInput" type="text" name="notarium-note-title" placeholder="Název stránky..." class="page-title-input" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none">
 
-                <textarea id="plainTextEditor" placeholder="Začněte psát svou poznámku..." class="plain-text-editor"></textarea>
+                <textarea id="plainTextEditor" name="notarium-note-body" placeholder="Začněte psát svou poznámku..." class="plain-text-editor" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></textarea>
 
                 <div id="todoEditor" class="todo-editor hidden">
                     <div id="todoItemsList" class="todo-list"></div>
@@ -1531,7 +1669,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
                             </svg>
                         </div>
-                        <input id="newTodoInput" type="text" placeholder="Přidat novou položku (potvrďte klávesou Enter)..." class="new-todo-input">
+                        <input id="newTodoInput" type="text" name="notarium-new-todo" placeholder="Přidat novou položku (potvrďte klávesou Enter)..." class="new-todo-input" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none">
                     </div>
                 </div>
             </div>
@@ -1551,15 +1689,21 @@
                     <div class="vault-form">
                         <div class="vault-field">
                             <label for="gateRepoInput">GitHub repozitář (vlastník/repozitář)</label>
-                            <input id="gateRepoInput" type="text" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off">
+                            <input id="gateRepoInput" type="text" name="notarium-gate-repo" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
                         </div>
                         <div class="vault-field">
                             <label for="gateTokenInput">GitHub Personal Access Token</label>
-                            <input id="gateTokenInput" type="password" class="vault-input" placeholder="github_pat_..." autocomplete="off">
+                            <div class="secret-input-wrap">
+                                <input id="gateTokenInput" type="text" name="notarium-gate-token" class="vault-input masked-secret" placeholder="github_pat_..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
+                                <button type="button" class="secret-toggle-btn" data-toggle-secret="gateTokenInput">Zobrazit</button>
+                            </div>
                         </div>
                         <div class="vault-field">
                             <label for="gatePassphraseInput">Šifrovací heslo (E2EE)</label>
-                            <input id="gatePassphraseInput" type="password" class="vault-input" placeholder="Vaše tajné šifrovací heslo" autocomplete="off">
+                            <div class="secret-input-wrap">
+                                <input id="gatePassphraseInput" type="text" name="notarium-gate-passphrase" class="vault-input masked-secret" placeholder="Vaše tajné šifrovací heslo" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
+                                <button type="button" class="secret-toggle-btn" data-toggle-secret="gatePassphraseInput">Zobrazit</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1620,40 +1764,27 @@
                 </div>
 
                 <div class="settings-stack">
-                    <!-- Sekce 1: Barevné téma -->
+                    <!-- Sekce 1: Barevné téma (ComboBox) -->
                     <section class="settings-card">
                         <h2>Barevné téma</h2>
-                        <p>Vyberte si pastelovou paletu, která vám bude nejpříjemnější pro čtení i psaní.</p>
-                        <div class="theme-grid" id="themeSelectorGrid">
-                            <button type="button" data-theme-option="default" class="theme-card">
-                                <span class="theme-swatch"><span style="background:#FAF7F2;"></span><span style="background:#D98A6C;"></span></span>
-                                <div>
-                                    <div class="theme-name">Teplý krém &amp; Terakota</div>
-                                    <div class="theme-sub">Výchozí jemný pastelový vzhled</div>
-                                </div>
-                            </button>
-                            <button type="button" data-theme-option="sage" class="theme-card">
-                                <span class="theme-swatch"><span style="background:#F6F7F2;"></span><span style="background:#7D9B76;"></span></span>
-                                <div>
-                                    <div class="theme-name">Šalvěj &amp; Len</div>
-                                    <div class="theme-sub">Přírodní uklidňující zeleň</div>
-                                </div>
-                            </button>
-                            <button type="button" data-theme-option="peach" class="theme-card">
-                                <span class="theme-swatch"><span style="background:#FDF6F0;"></span><span style="background:#C97B63;"></span></span>
-                                <div>
-                                    <div class="theme-name">Broskvový písek</div>
-                                    <div class="theme-sub">Hřejivý meruňkový nádech</div>
-                                </div>
-                            </button>
-                            <button type="button" data-theme-option="cocoa" class="theme-card">
-                                <span class="theme-swatch" style="border-color:rgba(255,255,255,0.12);"><span style="background:#231F1D;"></span><span style="background:#E09679;"></span></span>
-                                <div>
-                                    <div class="theme-name">Večerní kakao</div>
-                                    <div class="theme-sub">Teplý tmavý režim šetrný k očím</div>
-                                </div>
-                            </button>
+                        <p>Vyberte si útulné pastelové nebo moderní barevné schéma pro čtení i psaní.</p>
+                        <div class="theme-combo-row">
+                            <span class="theme-swatch" id="themePreviewSwatch">
+                                <span id="themePreviewBg" style="background:#FAF7F2;"></span>
+                                <span id="themePreviewAccent" style="background:#D98A6C;"></span>
+                            </span>
+                            <select id="themeSelect" class="theme-select" aria-label="Barevné téma">
+                                <option value="default">Teplý krém &amp; Terakota (pastelové výchozí)</option>
+                                <option value="sage">Šalvěj &amp; Len (přírodní zeleň)</option>
+                                <option value="peach">Broskvový písek (hřejivá meruňka)</option>
+                                <option value="cocoa">Večerní kakao (teplý tmavý)</option>
+                                <option value="ocean">Oceánská modř (moderní světlý)</option>
+                                <option value="lavender">Levandulový neon (moderní fialový)</option>
+                                <option value="midnight">Půlnoční indigo (moderní tmavý)</option>
+                                <option value="emerald">Smaragdový les (tmavý smaragd)</option>
+                            </select>
                         </div>
+                        <p id="themePreviewDesc" class="feedback-msg info" style="margin-top:8px;">Výchozí jemný pastelový vzhled</p>
                     </section>
 
                     <!-- Sekce 2: Šifrovaná synchronizace (GitHub Vault E2EE) -->
@@ -1672,15 +1803,21 @@
                         <div class="vault-form" style="margin-bottom:12px;">
                             <div class="vault-field">
                                 <label for="vaultRepoInput">Privátní GitHub repozitář (vlastník/repozitář)</label>
-                                <input id="vaultRepoInput" type="text" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off">
+                                <input id="vaultRepoInput" type="text" name="notarium-vault-repo" class="vault-input" value="hoxmarch/vault-notarium" placeholder="hoxmarch/vault-notarium" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
                             </div>
                             <div class="vault-field">
                                 <label for="vaultTokenInput">GitHub Personal Access Token (Contents: Read &amp; write)</label>
-                                <input id="vaultTokenInput" type="password" class="vault-input" placeholder="github_pat_..." autocomplete="off">
+                                <div class="secret-input-wrap">
+                                    <input id="vaultTokenInput" type="text" name="notarium-vault-token" class="vault-input masked-secret" placeholder="github_pat_..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
+                                    <button type="button" class="secret-toggle-btn" data-toggle-secret="vaultTokenInput">Zobrazit</button>
+                                </div>
                             </div>
                             <div class="vault-field">
                                 <label for="vaultPassphraseInput">Šifrovací heslo (E2EE passphrase)</label>
-                                <input id="vaultPassphraseInput" type="password" class="vault-input" placeholder="Vaše tajné šifrovací heslo" autocomplete="off">
+                                <div class="secret-input-wrap">
+                                    <input id="vaultPassphraseInput" type="text" name="notarium-vault-passphrase" class="vault-input masked-secret" placeholder="Vaše tajné šifrovací heslo" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
+                                    <button type="button" class="secret-toggle-btn" data-toggle-secret="vaultPassphraseInput">Zobrazit</button>
+                                </div>
                             </div>
                         </div>
 
@@ -1772,6 +1909,12 @@ py -m http.server 8765 --bind localhost</pre>
                             Po spuštění serveru otevřete v prohlížeči adresu <code class="code-chip">http://localhost:8765/notarium-web.html</code> a výše připojte svůj <strong>GitHub trezor</strong>. Server zastavíte v terminálu klávesovou zkratkou <code class="code-chip">Ctrl + C</code>.
                         </p>
                     </section>
+
+                    <!-- Sekce 6: Informace o verzi aplikace -->
+                    <section class="settings-card" id="appVersionSection">
+                        <h2>O aplikaci</h2>
+                        <p id="settingsVersionLabel" style="margin-bottom:0;">Notarium Web <strong>v1.1.0</strong> · Offline-first poznámky se šifrovanou synchronizací (AES-256-GCM).</p>
+                    </section>
                 </div>
             </div>
         </main>
@@ -1811,6 +1954,19 @@ py -m http.server 8765 --bind localhost</pre>
          * 1. KONFIGURACE ŠIFROVANÉHO GITHUB TREZORU (E2EE AES-256-GCM + PBKDF2)
          * ============================================================================
          */
+        const APP_VERSION = '1.1.0';
+
+        const THEME_CATALOG = {
+            default:  { label: 'Teplý krém & Terakota', bg: '#FAF7F2', accent: '#D98A6C', desc: 'Výchozí jemný pastelový vzhled' },
+            sage:     { label: 'Šalvěj & Len', bg: '#F6F7F2', accent: '#7D9B76', desc: 'Přírodní uklidňující zeleň' },
+            peach:    { label: 'Broskvový písek', bg: '#FDF6F0', accent: '#C97B63', desc: 'Hřejivé meruňkové tóny' },
+            cocoa:    { label: 'Večerní kakao (tmavý)', bg: '#231F1D', accent: '#E09679', desc: 'Tmavé teplé téma šetrné k očím' },
+            ocean:    { label: 'Oceánská modř', bg: '#F4F8FC', accent: '#2563EB', desc: 'Moderní čistý světlý vzhled s modrým akcentem' },
+            lavender: { label: 'Levandulový neon', bg: '#F7F5FF', accent: '#7C3AED', desc: 'Moderní svěží fialové barevné schéma' },
+            midnight: { label: 'Půlnoční indigo (tmavý)', bg: '#0F172A', accent: '#38BDF8', desc: 'Moderní tmavé indigo s azurovým akcentem' },
+            emerald:  { label: 'Smaragdový les (tmavý)', bg: '#0D1B17', accent: '#10B981', desc: 'Hluboké tmavé téma se smaragdovým akcentem' }
+        };
+
         const GITHUB_VAULT_CONFIG = {
             API_BASE: 'https://api.github.com',
             DEFAULT_REPO: 'hoxmarch/vault-notarium',
@@ -1874,6 +2030,17 @@ py -m http.server 8765 --bind localhost</pre>
             return div.innerHTML;
         }
 
+        function disableAutofill(input, namePrefix) {
+            input.setAttribute('autocomplete', 'off');
+            input.setAttribute('aria-autocomplete', 'none');
+            input.setAttribute('name', `${namePrefix}-${generateUUID().slice(0, 8)}`);
+            input.setAttribute('data-lpignore', 'true');
+            input.setAttribute('data-1p-ignore', 'true');
+            input.setAttribute('data-bwignore', 'true');
+            input.setAttribute('data-protonpass-ignore', 'true');
+            input.setAttribute('data-form-type', 'other');
+        }
+
         /**
          * ============================================================================
          * 3. PRÁZDNÁ VÝCHOZÍ DATABÁZE (Notarium Schema v1)
@@ -1889,6 +2056,7 @@ py -m http.server 8765 --bind localhost</pre>
                 updatedAt: EPOCH_ZERO_ISO,
                 activeView: 'notes',
                 theme: 'default',
+                themeDirty: false,
                 activeChapterId: null,
                 activePageId: null,
                 chapters: [],
@@ -1994,7 +2162,8 @@ py -m http.server 8765 --bind localhost</pre>
                 schemaVersion: 1,
                 updatedAt: parseTimestampMs(raw.updatedAt) ? raw.updatedAt : nowIso(),
                 activeView: ['notes', 'archive', 'trash', 'settings'].includes(raw.activeView) ? raw.activeView : 'notes',
-                theme: ['default', 'sage', 'peach', 'cocoa'].includes(raw.theme) ? raw.theme : 'default',
+                theme: Object.prototype.hasOwnProperty.call(THEME_CATALOG, raw.theme) ? raw.theme : 'default',
+                themeDirty: Boolean(raw.themeDirty),
                 activeChapterId,
                 activePageId,
                 chapters,
@@ -2452,12 +2621,25 @@ py -m http.server 8765 --bind localhost</pre>
 
         /**
          * ============================================================================
-         * 6. SLUČOVACÍ ALGORITMUS (Last-Write-Wins podle updatedAt + zachování pořadí)
+         * 6. SLUČOVACÍ ALGORITMUS (Bullet-proof Dirty-Local-Priority + LWW + Conflict Copy)
          * ============================================================================
          */
-        function mergeNotariumData(localState, remoteRaw) {
+        function pageContentSignature(page) {
+            if (!page) return '';
+            const todosSig = (page.todos || []).map(t => `${t.done ? '1' : '0'}:${t.text || ''}`).join('\n');
+            return `${page.title || ''}\u0000${page.type || 'text'}\u0000${page.content || ''}\u0000${page.pinned ? '1' : '0'}\u0000${todosSig}`;
+        }
+
+        function isPageDirty(entry) {
+            if (!entry || !entry.page) return false;
+            return Boolean(entry.page.dirty || entry.wrapper?.dirty || (entry.page.todos || []).some(t => t.dirty));
+        }
+
+        function mergeNotariumData(localState, remoteRaw, options = {}) {
+            const preserveLocalDirty = Boolean(options.preserveLocalDirty);
             if (!remoteRaw || !Array.isArray(remoteRaw.chapters)) {
-                return clearDirtyFlags(normalizeState(localState));
+                const normLocal = normalizeState(localState);
+                return preserveLocalDirty ? normLocal : clearDirtyFlags(normLocal);
             }
 
             const local = normalizeState(localState);
@@ -2507,7 +2689,7 @@ py -m http.server 8765 --bind localhost</pre>
 
             const mergedChaptersByBucket = { active: [], archived: [], trashed: [] };
 
-            // Sbírka všech stránek (včetně archivovaných a v koši) podle page.id pro LWW
+            // Sbírka všech stránek (včetně archivovaných a v koši) podle page.id
             const collectAllPages = (src) => {
                 const map = new Map();
                 const put = (page, meta) => {
@@ -2528,70 +2710,166 @@ py -m http.server 8765 --bind localhost</pre>
             const remotePages = collectAllPages(remote);
             const allPageIds = new Set([...localPages.keys(), ...remotePages.keys()]);
 
-            // Vybereme vítěznou verzi každé stránky (LWW podle updatedAt, při rovnosti vyhrává local)
+            // Vybereme vítěznou verzi každé stránky (neuložené lokální dirty úpravy mají absolutní přednost;
+            // při souběžné novější úpravě na serveru uložíme serverovou verzi jako konfliktní kopii bez ztráty dat!)
             const winningPagesByChapter = new Map();
             const winningArchivedPages = [];
             const winningTrashedPages = [];
+            const conflictCopiesByChapter = new Map();
 
             allPageIds.forEach(pid => {
                 const lp = localPages.get(pid);
                 const rp = remotePages.get(pid);
                 let winner;
+                let winnerFromLocal = false;
+                let bumpedUpdatedAt = null;
+
                 if (lp && !rp) {
                     winner = lp;
+                    winnerFromLocal = true;
                 } else if (!lp && rp) {
                     winner = rp;
                 } else {
                     const lTime = Math.max(parseTimestampMs(lp.page.updatedAt), parseTimestampMs(lp.wrapper?.updatedAt));
                     const rTime = Math.max(parseTimestampMs(rp.page.updatedAt), parseTimestampMs(rp.wrapper?.updatedAt));
-                    winner = (lTime >= rTime) ? lp : rp;
+                    const localDirty = isPageDirty(lp);
+
+                    if (localDirty) {
+                        // Bullet-proof ochrana: rozpracované lokální změny NIKDY tiše nepřepíšeme serverem!
+                        winner = lp;
+                        winnerFromLocal = true;
+                        if (rTime > lTime) {
+                            bumpedUpdatedAt = new Date(Math.max(lTime, rTime, Date.now()) + 1).toISOString();
+                            if (pageContentSignature(lp.page) !== pageContentSignature(rp.page)) {
+                                // Zachováme i novější serverovou verzi jako konfliktní kopii, aby nedošlo ke ztrátě dat ze serveru
+                                const targetChapId = rp.bucket === 'chapter'
+                                    ? rp.chapterId
+                                    : (lp.bucket === 'chapter' ? lp.chapterId : null);
+                                if (targetChapId) {
+                                    if (!conflictCopiesByChapter.has(targetChapId)) conflictCopiesByChapter.set(targetChapId, []);
+                                    const baseTitle = (rp.page.title || 'Bez názvu').replace(/\s*\(konflikt ze serveru\)$/, '');
+                                    const conflictTs = new Date(Math.max(lTime, rTime, Date.now()) + 2).toISOString();
+                                    conflictCopiesByChapter.get(targetChapId).push({
+                                        id: generateUUID(),
+                                        title: `${baseTitle} (konflikt ze serveru)`,
+                                        type: rp.page.type,
+                                        content: rp.page.content,
+                                        todos: (rp.page.todos || []).map((t, ti) => ({
+                                            id: generateUUID(),
+                                            text: t.text,
+                                            done: t.done,
+                                            order: ti,
+                                            updatedAt: conflictTs,
+                                            dirty: preserveLocalDirty
+                                        })),
+                                        order: 9999,
+                                        pinned: false,
+                                        updatedAt: conflictTs,
+                                        dirty: preserveLocalDirty
+                                    });
+                                }
+                            }
+                        }
+                    } else if (lTime >= rTime) {
+                        winner = lp;
+                        winnerFromLocal = true;
+                    } else {
+                        winner = rp;
+                    }
                 }
 
-                const effTime = Math.max(parseTimestampMs(winner.page.updatedAt), parseTimestampMs(winner.wrapper?.updatedAt));
+                const effTime = Math.max(
+                    parseTimestampMs(bumpedUpdatedAt || winner.page.updatedAt),
+                    parseTimestampMs(winner.wrapper?.updatedAt)
+                );
                 if (isDeleted(pid, new Date(effTime).toISOString())) return;
 
+                const keepDirty = preserveLocalDirty && winnerFromLocal && isPageDirty(winner);
                 const cleanPage = {
                     ...winner.page,
-                    dirty: false,
-                    todos: (winner.page.todos || []).map((t, ti) => ({ ...t, order: ti, dirty: false }))
+                    updatedAt: bumpedUpdatedAt || winner.page.updatedAt,
+                    dirty: keepDirty,
+                    todos: (winner.page.todos || []).map((t, ti) => ({
+                        ...t,
+                        order: ti,
+                        dirty: keepDirty ? Boolean(t.dirty) : false
+                    }))
                 };
 
                 if (winner.bucket === 'chapter') {
                     if (!winningPagesByChapter.has(winner.chapterId)) winningPagesByChapter.set(winner.chapterId, []);
                     winningPagesByChapter.get(winner.chapterId).push({ order: winner.order, page: cleanPage });
                 } else if (winner.bucket === 'archivedPage') {
-                    winningArchivedPages.push({ order: winner.order, wrapper: { ...winner.wrapper, dirty: false, page: cleanPage } });
+                    winningArchivedPages.push({
+                        order: winner.order,
+                        wrapper: {
+                            ...winner.wrapper,
+                            updatedAt: bumpedUpdatedAt || winner.wrapper.updatedAt,
+                            dirty: keepDirty,
+                            page: cleanPage
+                        }
+                    });
                 } else if (winner.bucket === 'trashedPage') {
-                    winningTrashedPages.push({ order: winner.order, wrapper: { ...winner.wrapper, dirty: false, page: cleanPage } });
+                    winningTrashedPages.push({
+                        order: winner.order,
+                        wrapper: {
+                            ...winner.wrapper,
+                            updatedAt: bumpedUpdatedAt || winner.wrapper.updatedAt,
+                            dirty: keepDirty,
+                            page: cleanPage
+                        }
+                    });
                 }
             });
 
-            // Vybereme vítěznou verzi každé kapitoly (LWW podle updatedAt)
+            // Vybereme vítěznou verzi každé kapitoly (dirty lokální změny mají přednost)
             allChapIds.forEach(cid => {
                 const lc = localChaps.get(cid);
                 const rc = remoteChaps.get(cid);
                 let winner;
+                let winnerFromLocal = false;
+                let bumpedChapTs = null;
+
                 if (lc && !rc) {
                     winner = lc;
+                    winnerFromLocal = true;
                 } else if (!lc && rc) {
                     winner = rc;
                 } else {
                     const lTime = parseTimestampMs(lc.chapter.updatedAt);
                     const rTime = parseTimestampMs(rc.chapter.updatedAt);
-                    winner = (lTime >= rTime) ? lc : rc;
+                    if (lc.chapter.dirty) {
+                        winner = lc;
+                        winnerFromLocal = true;
+                        if (rTime > lTime) {
+                            bumpedChapTs = new Date(Math.max(lTime, rTime, Date.now()) + 1).toISOString();
+                        }
+                    } else if (lTime >= rTime) {
+                        winner = lc;
+                        winnerFromLocal = true;
+                    } else {
+                        winner = rc;
+                    }
                 }
 
-                if (isDeleted(cid, winner.chapter.updatedAt)) return;
+                const effChapUpdatedAt = bumpedChapTs || winner.chapter.updatedAt;
+                if (isDeleted(cid, effChapUpdatedAt)) return;
 
-                const chapPages = normalizeChapterPages(
-                    (winningPagesByChapter.get(cid) || [])
-                        .sort((a, b) => a.order - b.order)
-                        .map(entry => entry.page)
-                );
+                const basePages = (winningPagesByChapter.get(cid) || [])
+                    .sort((a, b) => a.order - b.order)
+                    .map(entry => entry.page);
+                const conflictPages = conflictCopiesByChapter.get(cid) || [];
+                // Zamezíme případnému duplicitnímu vytvoření totožné konfliktní kopie
+                const dedupedConflicts = conflictPages.filter(cp => {
+                    const sig = pageContentSignature(cp);
+                    return !basePages.some(bp => pageContentSignature(bp) === sig);
+                });
+                const chapPages = normalizeChapterPages([...basePages, ...dedupedConflicts]);
 
                 const cleanChap = {
                     ...winner.chapter,
-                    dirty: false,
+                    updatedAt: effChapUpdatedAt,
+                    dirty: preserveLocalDirty && winnerFromLocal && Boolean(winner.chapter.dirty),
                     pages: chapPages
                 };
 
@@ -2606,15 +2884,16 @@ py -m http.server 8765 --bind localhost</pre>
             const mergedArchivedPages = winningArchivedPages.sort((a, b) => a.order - b.order).map(x => x.wrapper);
             const mergedTrashedPages = winningTrashedPages.sort((a, b) => a.order - b.order).map(x => x.wrapper);
 
-            const mergedTheme = parseTimestampMs(local.updatedAt) >= parseTimestampMs(remote.updatedAt)
+            const mergedTheme = local.themeDirty
                 ? local.theme
-                : remote.theme;
+                : (parseTimestampMs(local.updatedAt) >= parseTimestampMs(remote.updatedAt) ? local.theme : remote.theme);
 
             return normalizeState({
                 schemaVersion: 1,
                 updatedAt: nowIso(),
                 activeView: local.activeView,
                 theme: mergedTheme,
+                themeDirty: preserveLocalDirty && Boolean(local.themeDirty),
                 activeChapterId: local.activeChapterId,
                 activePageId: local.activePageId,
                 chapters: mergedChapters,
@@ -2627,6 +2906,7 @@ py -m http.server 8765 --bind localhost</pre>
         }
 
         function clearDirtyFlags(s) {
+            s.themeDirty = false;
             s.chapters.forEach(c => {
                 c.dirty = false;
                 c.pages.forEach(p => {
@@ -2643,7 +2923,8 @@ py -m http.server 8765 --bind localhost</pre>
 
         function hasDirtyChanges(s) {
             if (!s) return false;
-            return s.chapters.some(c => c.dirty || c.pages.some(p => p.dirty || (p.todos || []).some(t => t.dirty)))
+            return Boolean(s.themeDirty)
+                || s.chapters.some(c => c.dirty || c.pages.some(p => p.dirty || (p.todos || []).some(t => t.dirty)))
                 || s.archivedChapters.some(c => c.dirty)
                 || s.archivedPages.some(w => w.dirty)
                 || s.trashedChapters.some(c => c.dirty)
@@ -2652,7 +2933,7 @@ py -m http.server 8765 --bind localhost</pre>
 
         /**
          * ============================================================================
-         * 7. STAV APLIKACE A SYNCHRONIZAČNÍ MANAŽER (debounce 1.5 s)
+         * 7. STAV APLIKACE A BULLET-PROOF SYNCHRONIZAČNÍ MANAŽER (debounce 1.5 s)
          * ============================================================================
          */
         const localDb = new LocalDatabase();
@@ -2664,6 +2945,8 @@ py -m http.server 8765 --bind localhost</pre>
             syncPrefs.cloudInitialized = true;
             localDb.savePrefs(syncPrefs);
         }
+        let localEditVersion = 0;
+        let followUpSyncNeeded = false;
         let syncDebounceTimer = null;
         let isSyncing = false;
         let syncStatusMode = 'offline'; // 'offline' | 'syncing' | 'synced'
@@ -2731,6 +3014,9 @@ py -m http.server 8765 --bind localhost</pre>
         }
 
         function persistAndScheduleSync(markRootDirty = true) {
+            if (markRootDirty) {
+                localEditVersion += 1;
+            }
             state.updatedAt = nowIso();
             localDb.save(state);
 
@@ -2743,6 +3029,9 @@ py -m http.server 8765 --bind localhost</pre>
             }
 
             if (markRootDirty) {
+                if (isSyncing) {
+                    followUpSyncNeeded = true;
+                }
                 clearTimeout(syncDebounceTimer);
                 syncDebounceTimer = setTimeout(() => {
                     performSync();
@@ -2759,18 +3048,27 @@ py -m http.server 8765 --bind localhost</pre>
                 updateSyncSettingsUI();
                 return false;
             }
-            if (isSyncing && !force) return false;
+            if (isSyncing) {
+                if (force) followUpSyncNeeded = true;
+                return false;
+            }
 
             isSyncing = true;
+            followUpSyncNeeded = false;
             updateSyncIndicator('syncing', 'Stahuji, dešifruji a synchronizuji s GitHub trezorem...');
 
             try {
                 const runSyncPass = async () => {
-                    const localPristine = !syncPrefs.cloudInitialized || (isLocalDatabaseEmpty(state) && !hasDirtyChanges(state));
+                    // Krok A: Zaznamenáme verzi lokálních úprav před stažením ze serveru
+                    const startVersion = localEditVersion;
                     const remoteData = await provider.readRemote();
 
+                    // Krok B: Po dokončení readRemote čteme VŽDY aktuální živý `state` (nikdy zastaralý snímek!)
+                    const localPristine = (!syncPrefs.cloudInitialized || (isLocalDatabaseEmpty(state) && !hasDirtyChanges(state)))
+                        && localEditVersion === startVersion;
+
                     if (remoteData && Array.isArray(remoteData.chapters) && localPristine) {
-                        // Nové zařízení / prázdná DB: převezmeme rozšifrovanou cloudovou verzi 1:1 bez přepisování cloudu
+                        // Nové zařízení / prázdná DB a 0 úprav během stahování: převezmeme cloudovou verzi 1:1
                         state = clearDirtyFlags(normalizeState({
                             ...remoteData,
                             activeView: state.activeView === 'settings' ? 'settings' : 'notes'
@@ -2802,21 +3100,38 @@ py -m http.server 8765 --bind localhost</pre>
                         return true;
                     }
 
-                    const merged = mergeNotariumData(state, remoteData);
-                    state = merged;
+                    // Sloučíme ŽIVÝ lokální state (včetně všech úprav zapsaných během readRemote!) se serverovou verzí
+                    const mergeVersion = localEditVersion;
+                    const mergedForPush = mergeNotariumData(state, remoteData, { preserveLocalDirty: false });
+                    const payload = toSerializableData(mergedForPush);
 
-                    const payload = toSerializableData(state);
+                    // Krok C: Odeslání sloučené šifrované zálohy na server (živý `state` ještě neměníme!)
                     await provider.writeRemote(payload);
-                    await localDb.save(state);
 
                     syncPrefs.cloudInitialized = true;
                     syncPrefs.lastSyncAt = nowIso();
                     localDb.savePrefs(syncPrefs);
 
-                    updateSyncIndicator('synced', `Zašifrováno a uloženo (${formatRelativeTime(syncPrefs.lastSyncAt)}) · ${provider.name}`);
-                    applyTheme(state.theme);
-                    renderAll();
-                    updateSyncSettingsUI();
+                    // Krok D: Kontrola, zda uživatel psal další znaky v průběhu odesílání (writeRemote)
+                    if (localEditVersion === mergeVersion) {
+                        // Žádné nové úpravy během odesílání -> bezpečně potvrdíme čistý sloučený stav
+                        state = mergedForPush;
+                        await localDb.save(state);
+                        updateSyncIndicator('synced', `Zašifrováno a uloženo (${formatRelativeTime(syncPrefs.lastSyncAt)}) · ${provider.name}`);
+                        applyTheme(state.theme);
+                        renderAll();
+                        updateSyncSettingsUI();
+                    } else {
+                        // Uživatel psal i během writeRemote! NIKDY nepřepíšeme živý state starším payloadem:
+                        // sloučíme serverová data do živého stavu se zachováním všech dirty úprav a spustíme navazující sync!
+                        state = mergeNotariumData(state, remoteData, { preserveLocalDirty: true });
+                        await localDb.save(state);
+                        followUpSyncNeeded = true;
+                        updateSyncIndicator('syncing', 'Nové lokální úpravy zachovány – připravuji navazující synchronizaci...');
+                        applyTheme(state.theme);
+                        renderAll();
+                        updateSyncSettingsUI();
+                    }
                     return true;
                 };
 
@@ -2824,7 +3139,7 @@ py -m http.server 8765 --bind localhost</pre>
                     return await runSyncPass();
                 } catch (conflictErr) {
                     if (conflictErr?.message === 'SYNC_CONFLICT') {
-                        // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme a zkusíme znovu
+                        // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme se živým stavem a zkusíme znovu
                         return await runSyncPass();
                     }
                     throw conflictErr;
@@ -2842,6 +3157,13 @@ py -m http.server 8765 --bind localhost</pre>
                 return false;
             } finally {
                 isSyncing = false;
+                if (followUpSyncNeeded && provider.isOnline() && provider.isReady()) {
+                    followUpSyncNeeded = false;
+                    clearTimeout(syncDebounceTimer);
+                    syncDebounceTimer = setTimeout(() => {
+                        performSync();
+                    }, 600);
+                }
             }
         }
 
@@ -2851,22 +3173,32 @@ py -m http.server 8765 --bind localhost</pre>
          * ============================================================================
          */
         function applyTheme(themeName) {
-            const validThemes = ['default', 'sage', 'peach', 'cocoa'];
-            const chosen = validThemes.includes(themeName) ? themeName : 'default';
+            const chosen = Object.prototype.hasOwnProperty.call(THEME_CATALOG, themeName) ? themeName : 'default';
             if (chosen === 'default') {
                 document.documentElement.removeAttribute('data-theme');
             } else {
                 document.documentElement.setAttribute('data-theme', chosen);
             }
             state.theme = chosen;
+            const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+            if (metaThemeColor && THEME_CATALOG[chosen]) {
+                metaThemeColor.setAttribute('content', THEME_CATALOG[chosen].bg);
+            }
             updateThemeCardsUI();
         }
 
         function updateThemeCardsUI() {
-            document.querySelectorAll('.theme-card').forEach(btn => {
-                const isSelected = btn.getAttribute('data-theme-option') === state.theme;
-                btn.classList.toggle('selected', isSelected);
-            });
+            const select = document.getElementById('themeSelect');
+            const bgSwatch = document.getElementById('themePreviewBg');
+            const accentSwatch = document.getElementById('themePreviewAccent');
+            const descEl = document.getElementById('themePreviewDesc');
+            const meta = THEME_CATALOG[state.theme] || THEME_CATALOG.default;
+            if (select && select.value !== state.theme) {
+                select.value = state.theme;
+            }
+            if (bgSwatch) bgSwatch.style.background = meta.bg;
+            if (accentSwatch) accentSwatch.style.background = meta.accent;
+            if (descEl) descEl.textContent = meta.desc;
         }
 
         function getActiveChapter() {
@@ -3196,6 +3528,7 @@ py -m http.server 8765 --bind localhost</pre>
                     input.value = chapter.title;
                     input.className = 'rename-inline-input';
                     input.dataset.testid = 'rename-chapter-input';
+                    disableAutofill(input, 'notarium-rename-chapter');
                     input.addEventListener('click', e => e.stopPropagation());
                     input.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter') {
@@ -3734,12 +4067,40 @@ py -m http.server 8765 --bind localhost</pre>
             });
         }
 
-        function renderTodoItems(page) {
+        function moveTodoItem(chapter, page, todoId, delta) {
+            if (!page || !Array.isArray(page.todos)) return;
+            const idx = page.todos.findIndex(t => t.id === todoId);
+            const targetIdx = idx + delta;
+            if (idx === -1 || targetIdx < 0 || targetIdx >= page.todos.length) return;
+            const [moved] = page.todos.splice(idx, 1);
+            page.todos.splice(targetIdx, 0, moved);
+            const ts = nowIso();
+            page.todos.forEach((t, i) => {
+                t.order = i;
+                t.updatedAt = ts;
+                t.dirty = true;
+            });
+            touchPage(page, chapter);
+            persistAndScheduleSync();
+            renderTodoItems(page, true);
+            renderPages();
+        }
+
+        function renderTodoItems(page, force = false) {
             const list = document.getElementById('todoItemsList');
+            if (!force
+                && list.dataset.pageId === page.id
+                && document.activeElement
+                && document.activeElement.classList.contains('todo-text-input')
+                && list.contains(document.activeElement)) {
+                return;
+            }
+            list.dataset.pageId = page.id;
             list.innerHTML = '';
 
             const chapter = getActiveChapter();
-            (page.todos || []).forEach((todo) => {
+            const todos = page.todos || [];
+            todos.forEach((todo, index) => {
                 const row = document.createElement('div');
                 row.className = 'todo-row';
                 row.dataset.todoId = todo.id;
@@ -3757,7 +4118,7 @@ py -m http.server 8765 --bind localhost</pre>
                     todo.dirty = true;
                     touchPage(page, chapter);
                     persistAndScheduleSync();
-                    renderTodoItems(page);
+                    renderTodoItems(page, true);
                     renderPages();
                 });
 
@@ -3765,6 +4126,7 @@ py -m http.server 8765 --bind localhost</pre>
                 textInput.type = 'text';
                 textInput.value = todo.text;
                 textInput.className = `todo-text-input${todo.done ? ' done' : ''}`;
+                disableAutofill(textInput, 'notarium-todo');
                 textInput.addEventListener('input', (e) => {
                     todo.text = e.target.value;
                     todo.updatedAt = nowIso();
@@ -3772,6 +4134,29 @@ py -m http.server 8765 --bind localhost</pre>
                     touchPage(page, chapter);
                     persistAndScheduleSync();
                 });
+
+                const actions = document.createElement('div');
+                actions.className = 'todo-actions';
+
+                const upBtn = document.createElement('button');
+                upBtn.type = 'button';
+                upBtn.dataset.action = 'move-todo-up';
+                upBtn.className = 'todo-move-btn';
+                upBtn.disabled = index === 0;
+                upBtn.title = 'Posunout položku nahoru';
+                upBtn.setAttribute('aria-label', 'Posunout položku nahoru');
+                upBtn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>`;
+                upBtn.addEventListener('click', () => moveTodoItem(chapter, page, todo.id, -1));
+
+                const downBtn = document.createElement('button');
+                downBtn.type = 'button';
+                downBtn.dataset.action = 'move-todo-down';
+                downBtn.className = 'todo-move-btn';
+                downBtn.disabled = index === todos.length - 1;
+                downBtn.title = 'Posunout položku dolů';
+                downBtn.setAttribute('aria-label', 'Posunout položku dolů');
+                downBtn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+                downBtn.addEventListener('click', () => moveTodoItem(chapter, page, todo.id, 1));
 
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
@@ -3782,11 +4167,12 @@ py -m http.server 8765 --bind localhost</pre>
                     page.todos = page.todos.filter(t => t.id !== todo.id);
                     touchPage(page, chapter);
                     persistAndScheduleSync();
-                    renderTodoItems(page);
+                    renderTodoItems(page, true);
                     renderPages();
                 });
 
-                row.append(checkbox, textInput, delBtn);
+                actions.append(upBtn, downBtn, delBtn);
+                row.append(checkbox, textInput, actions);
                 list.appendChild(row);
             });
         }
@@ -3998,11 +4384,24 @@ py -m http.server 8765 --bind localhost</pre>
                 );
             });
 
-            // Nastavení: Barevné téma
-            document.querySelectorAll('.theme-card').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    applyTheme(btn.getAttribute('data-theme-option'));
+            // Nastavení: Barevné téma (ComboBox)
+            const themeSelect = document.getElementById('themeSelect');
+            if (themeSelect) {
+                themeSelect.addEventListener('change', (e) => {
+                    state.themeDirty = true;
+                    applyTheme(e.target.value);
                     persistAndScheduleSync();
+                });
+            }
+
+            // Zobrazit / skrýt maskované tajné hodnoty (bez type="password", aby prohlížeč nenabízel ukládání hesel)
+            document.querySelectorAll('[data-toggle-secret]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('data-toggle-secret');
+                    const input = document.getElementById(targetId);
+                    if (!input) return;
+                    const isMasked = input.classList.toggle('masked-secret');
+                    btn.textContent = isMasked ? 'Zobrazit' : 'Skrýt';
                 });
             });
 
@@ -4211,7 +4610,7 @@ py -m http.server 8765 --bind localhost</pre>
                     e.target.value = '';
                     touchPage(page, chapter);
                     persistAndScheduleSync();
-                    renderTodoItems(page);
+                    renderTodoItems(page, true);
                     renderPages();
                 }
             });
@@ -4313,8 +4712,10 @@ py -m http.server 8765 --bind localhost</pre>
 
             // Export diagnostického rozhraní pro automatizované E2E testy
             window.__NOTARIUM__ = {
+                version: APP_VERSION,
                 getState: () => state,
                 getSyncStatus: () => syncStatusMode,
+                getLocalEditVersion: () => localEditVersion,
                 performSync: () => performSync(true),
                 hasDirtyChanges: () => hasDirtyChanges(state),
                 isEditingLocked: () => isEditingLocked(),

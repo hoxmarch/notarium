@@ -77,52 +77,81 @@ class NotariumRepository(context: Context) {
         prefs.clearVaultCredentials()
     }
 
-    suspend fun sync(localData: NotariumData, cloudInitialized: Boolean): Result<NotariumData> =
+    data class SyncOutcome(
+        val mergedForPush: NotariumData,
+        val remoteData: NotariumData?,
+        val mergeVersion: Long,
+        val adoptedRemoteOnly: Boolean
+    )
+
+    suspend fun syncLive(
+        getLiveState: () -> Triple<NotariumData, Boolean, Long>
+    ): Result<SyncOutcome> =
         withContext(Dispatchers.IO) {
             if (!vaultProvider.isOnline() || !vaultProvider.isAuthenticated()) {
                 return@withContext Result.failure(IllegalStateException("OFFLINE_OR_UNAUTH"))
             }
             runCatching {
-                suspend fun runSyncPass(): NotariumData {
-                    val localPristine = !cloudInitialized || (localData.isEmpty() && !localData.hasDirtyChanges())
+                suspend fun runSyncPass(): SyncOutcome {
+                    // Krok A: Zaznamenáme verzi lokálních úprav před stažením ze serveru
+                    val (_, _, startVersion) = getLiveState()
                     val remote = vaultProvider.readRemoteData()
 
+                    // Krok B: Po dokončení readRemoteData čteme VŽDY aktuální živý stav (nikdy zastaralý snímek!)
+                    val (liveData, liveCloudInitialized, liveVersion) = getLiveState()
+                    val localPristine = (!liveCloudInitialized || (liveData.isEmpty() && !liveData.hasDirtyChanges())) &&
+                        liveVersion == startVersion
+
                     if (remote != null && localPristine) {
-                        // Nové zařízení / prázdná DB: převezmeme rozšifrovanou cloudovou zálohu 1:1 bez přepisování cloudu
+                        // Nové zařízení / prázdná DB a 0 úprav během stahování: převezmeme cloudovou zálohu 1:1
                         val adopted = NotariumMerger.clearDirty(remote)
-                        saveToRoom(adopted)
-                        prefs.setTheme(adopted.theme)
                         prefs.markCloudInitialized()
                         prefs.setLastSyncAt(Instant.now().toString())
-                        return adopted
+                        return SyncOutcome(
+                            mergedForPush = adopted,
+                            remoteData = remote,
+                            mergeVersion = startVersion,
+                            adoptedRemoteOnly = true
+                        )
                     }
 
                     if (remote == null && localPristine) {
                         // První zařízení bez existující cloudové zálohy -> odemkneme editaci bez prázdného přepisu
                         prefs.markCloudInitialized()
                         prefs.setLastSyncAt(Instant.now().toString())
-                        if (!localData.isEmpty()) {
-                            val cleaned = NotariumMerger.clearDirty(localData)
-                            vaultProvider.writeRemoteData(cleaned)
-                            saveToRoom(cleaned)
-                            return cleaned
+                        val cleaned = if (!liveData.isEmpty()) {
+                            NotariumMerger.clearDirty(liveData).also { vaultProvider.writeRemoteData(it) }
+                        } else {
+                            liveData
                         }
-                        return localData
+                        return SyncOutcome(
+                            mergedForPush = cleaned,
+                            remoteData = null,
+                            mergeVersion = liveVersion,
+                            adoptedRemoteOnly = false
+                        )
                     }
 
-                    val merged = NotariumMerger.merge(localData, remote)
-                    vaultProvider.writeRemoteData(merged)
-                    saveToRoom(merged)
-                    prefs.setTheme(merged.theme)
+                    // Sloučíme ŽIVÝ lokální stav (včetně všech úprav zapsaných během readRemoteData!) se serverovou verzí
+                    val mergedForPush = NotariumMerger.merge(liveData, remote, preserveLocalDirty = false)
+
+                    // Krok C: Odeslání sloučené šifrované zálohy na server
+                    vaultProvider.writeRemoteData(mergedForPush)
                     prefs.markCloudInitialized()
                     prefs.setLastSyncAt(Instant.now().toString())
-                    return merged
+
+                    return SyncOutcome(
+                        mergedForPush = mergedForPush,
+                        remoteData = remote,
+                        mergeVersion = liveVersion,
+                        adoptedRemoteOnly = false
+                    )
                 }
 
                 try {
                     runSyncPass()
                 } catch (_: SyncConflictException) {
-                    // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme a zkusíme znovu
+                    // Souběžný zápis z jiného zařízení: načteme čerstvou verzi z GitHubu, sloučíme se živým stavem a zkusíme znovu
                     runSyncPass()
                 }
             }

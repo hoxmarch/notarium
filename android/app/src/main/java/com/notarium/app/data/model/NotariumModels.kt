@@ -13,11 +13,20 @@ enum class PageType(val wireValue: String) {
     }
 }
 
+object AppVersionInfo {
+    const val NAME = "1.1.0"
+    const val CODE = 2
+}
+
 enum class NotariumThemeMode(val wireValue: String, val label: String) {
-    DEFAULT("default", "Teplý krém"),
-    SAGE("sage", "Šalvěj"),
-    PEACH("peach", "Broskvový"),
-    COCOA("cocoa", "Kakao (tmavý)");
+    DEFAULT("default", "Teplý krém & Terakota"),
+    SAGE("sage", "Šalvěj & Len"),
+    PEACH("peach", "Broskvový písek"),
+    COCOA("cocoa", "Večerní kakao (tmavý)"),
+    OCEAN("ocean", "Oceánská modř"),
+    LAVENDER("lavender", "Levandulový neon"),
+    MIDNIGHT("midnight", "Půlnoční indigo (tmavý)"),
+    EMERALD("emerald", "Smaragdový les (tmavý)");
 
     companion object {
         fun fromWire(value: String?): NotariumThemeMode =
@@ -94,6 +103,7 @@ data class NotariumData(
     val schemaVersion: Int = 1,
     val updatedAt: String = EPOCH_ZERO_ISO,
     val theme: NotariumThemeMode = NotariumThemeMode.DEFAULT,
+    val themeDirty: Boolean = false,
     val chapters: List<Chapter> = emptyList(),
     val archivedChapters: List<Chapter> = emptyList(),
     val archivedPages: List<WrappedPage> = emptyList(),
@@ -110,7 +120,8 @@ data class NotariumData(
             deletedIds.isEmpty()
 
     fun hasDirtyChanges(): Boolean =
-        chapters.any { c -> c.dirty || c.pages.any { p -> p.dirty || p.todos.any { it.dirty } } } ||
+        themeDirty ||
+            chapters.any { c -> c.dirty || c.pages.any { p -> p.dirty || p.todos.any { it.dirty } } } ||
             archivedChapters.any { it.dirty } ||
             archivedPages.any { it.dirty || it.page.dirty } ||
             trashedChapters.any { it.dirty } ||

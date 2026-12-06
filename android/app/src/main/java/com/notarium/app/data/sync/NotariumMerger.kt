@@ -4,12 +4,14 @@ import com.notarium.app.data.model.Chapter
 import com.notarium.app.data.model.DeletedTombstone
 import com.notarium.app.data.model.NotariumData
 import com.notarium.app.data.model.Page
+import com.notarium.app.data.model.TodoItem
 import com.notarium.app.data.model.WrappedPage
 import com.notarium.app.data.model.parseIsoMillis
 import java.time.Instant
+import java.util.UUID
 
 /**
- * Slučovací algoritmus Last-Write-Wins podle ISO timestampu updatedAt se zachováním pořadí.
+ * Bullet-proof slučovací algoritmus (Dirty-Local-Priority + LWW + automatická konfliktní kopie).
  * Zrcadlí algoritmus ve webové verzi notarium-web.html.
  */
 object NotariumMerger {
@@ -31,10 +33,22 @@ object NotariumMerger {
         val wrapper: WrappedPage?
     )
 
-    fun merge(local: NotariumData, remote: NotariumData?): NotariumData {
-        if (remote == null) return clearDirty(local)
+    private fun pageContentSignature(page: Page): String {
+        val todosSig = page.todos.joinToString("\n") { "${if (it.done) "1" else "0"}:${it.text}" }
+        return "${page.title}\u0000${page.type.wireValue}\u0000${page.content}\u0000${if (page.pinned) "1" else "0"}\u0000$todosSig"
+    }
 
-        // Ochrana nového zařízení: prázdná čistá lokální DB nesmí nikdy přepsat cloudová data ani při novějším timestampu
+    private fun isPageDirty(loc: LocatedPage): Boolean =
+        loc.page.dirty || loc.wrapper?.dirty == true || loc.page.todos.any { it.dirty }
+
+    fun merge(
+        local: NotariumData,
+        remote: NotariumData?,
+        preserveLocalDirty: Boolean = false
+    ): NotariumData {
+        if (remote == null) return if (preserveLocalDirty) local else clearDirty(local)
+
+        // Ochrana nového zařízení: prázdná čistá lokální DB nesmí nikdy přepsat cloudová data
         if (local.isEmpty() && !local.hasDirtyChanges()) {
             return clearDirty(remote)
         }
@@ -57,28 +71,89 @@ object NotariumMerger {
         val allPageIds = localPages.keys + remotePages.keys
 
         val pagesByChapter = mutableMapOf<String, MutableList<Pair<Int, Page>>>()
+        val conflictCopiesByChapter = mutableMapOf<String, MutableList<Page>>()
         val archivedPages = mutableListOf<Pair<Int, WrappedPage>>()
         val trashedPages = mutableListOf<Pair<Int, WrappedPage>>()
 
         for (pid in allPageIds) {
             val lp = localPages[pid]
             val rp = remotePages[pid]
+            var winnerFromLocal = false
+            var bumpedUpdatedAt: String? = null
+
             val winner = when {
-                lp != null && rp == null -> lp
+                lp != null && rp == null -> {
+                    winnerFromLocal = true
+                    lp
+                }
                 lp == null && rp != null -> rp
                 else -> {
                     val lTime = maxOf(parseIsoMillis(lp!!.page.updatedAt), parseIsoMillis(lp.wrapper?.updatedAt))
                     val rTime = maxOf(parseIsoMillis(rp!!.page.updatedAt), parseIsoMillis(rp.wrapper?.updatedAt))
-                    if (lTime >= rTime) lp else rp
+                    val localDirty = isPageDirty(lp)
+
+                    if (localDirty) {
+                        // Bullet-proof ochrana: rozpracované lokální dirty změny NIKDY tiše nepřepíšeme serverem!
+                        winnerFromLocal = true
+                        if (rTime > lTime) {
+                            val nowMs = System.currentTimeMillis()
+                            bumpedUpdatedAt = Instant.ofEpochMilli(maxOf(lTime, rTime, nowMs) + 1L).toString()
+                            if (pageContentSignature(lp.page) != pageContentSignature(rp.page)) {
+                                // Zachováme i novější serverovou verzi jako konfliktní kopii bez ztráty dat
+                                val targetChapId = when {
+                                    rp.loc == PageLoc.CHAPTER -> rp.chapterId
+                                    lp.loc == PageLoc.CHAPTER -> lp.chapterId
+                                    else -> null
+                                }
+                                if (targetChapId != null) {
+                                    val baseTitle = rp.page.title.ifBlank { "Bez názvu" }
+                                        .replace(Regex("\\s*\\(konflikt ze serveru\\)$"), "")
+                                    val conflictTs = Instant.ofEpochMilli(maxOf(lTime, rTime, nowMs) + 2L).toString()
+                                    val conflictPage = Page(
+                                        id = UUID.randomUUID().toString(),
+                                        title = "$baseTitle (konflikt ze serveru)",
+                                        type = rp.page.type,
+                                        content = rp.page.content,
+                                        todos = rp.page.todos.mapIndexed { idx, t ->
+                                            TodoItem(
+                                                id = UUID.randomUUID().toString(),
+                                                text = t.text,
+                                                done = t.done,
+                                                order = idx,
+                                                updatedAt = conflictTs,
+                                                dirty = preserveLocalDirty
+                                            )
+                                        },
+                                        order = 9999,
+                                        pinned = false,
+                                        updatedAt = conflictTs,
+                                        dirty = preserveLocalDirty
+                                    )
+                                    conflictCopiesByChapter.getOrPut(targetChapId) { mutableListOf() }.add(conflictPage)
+                                }
+                            }
+                        }
+                        lp
+                    } else if (lTime >= rTime) {
+                        winnerFromLocal = true
+                        lp
+                    } else {
+                        rp
+                    }
                 }
             }
 
-            val effTime = maxOf(parseIsoMillis(winner.page.updatedAt), parseIsoMillis(winner.wrapper?.updatedAt))
+            val effUpdatedAt = bumpedUpdatedAt ?: winner.page.updatedAt
+            val effTime = maxOf(parseIsoMillis(effUpdatedAt), parseIsoMillis(winner.wrapper?.updatedAt))
             if (isDeleted(pid, effTime)) continue
 
+            val keepDirty = preserveLocalDirty && winnerFromLocal && isPageDirty(winner)
             val cleanPage = winner.page.copy(
-                dirty = false,
-                todos = winner.page.todos.mapIndexed { idx, t -> t.copy(order = idx, dirty = false) }
+                updatedAt = effUpdatedAt,
+                dirty = keepDirty,
+                todos = winner.page.todos.mapIndexed { idx, t ->
+                    t.copy(order = idx, dirty = if (keepDirty) t.dirty else false)
+                }
             )
 
             when (winner.loc) {
@@ -88,11 +163,23 @@ object NotariumMerger {
                 }
                 PageLoc.ARCHIVED -> {
                     val w = winner.wrapper ?: continue
-                    archivedPages.add(winner.order to w.copy(dirty = false, page = cleanPage))
+                    archivedPages.add(
+                        winner.order to w.copy(
+                            updatedAt = bumpedUpdatedAt ?: w.updatedAt,
+                            dirty = keepDirty,
+                            page = cleanPage
+                        )
+                    )
                 }
                 PageLoc.TRASHED -> {
                     val w = winner.wrapper ?: continue
-                    trashedPages.add(winner.order to w.copy(dirty = false, page = cleanPage))
+                    trashedPages.add(
+                        winner.order to w.copy(
+                            updatedAt = bumpedUpdatedAt ?: w.updatedAt,
+                            dirty = keepDirty,
+                            page = cleanPage
+                        )
+                    )
                 }
             }
         }
@@ -108,24 +195,50 @@ object NotariumMerger {
         for (cid in allChapIds) {
             val lc = localChaps[cid]
             val rc = remoteChaps[cid]
+            var winnerFromLocal = false
+            var bumpedChapTs: String? = null
+
             val winner = when {
-                lc != null && rc == null -> lc
+                lc != null && rc == null -> {
+                    winnerFromLocal = true
+                    lc
+                }
                 lc == null && rc != null -> rc
                 else -> {
                     val lTime = parseIsoMillis(lc!!.chapter.updatedAt)
                     val rTime = parseIsoMillis(rc!!.chapter.updatedAt)
-                    if (lTime >= rTime) lc else rc
+                    if (lc.chapter.dirty) {
+                        winnerFromLocal = true
+                        if (rTime > lTime) {
+                            bumpedChapTs = Instant.ofEpochMilli(maxOf(lTime, rTime, System.currentTimeMillis()) + 1L).toString()
+                        }
+                        lc
+                    } else if (lTime >= rTime) {
+                        winnerFromLocal = true
+                        lc
+                    } else {
+                        rc
+                    }
                 }
             }
 
-            if (isDeleted(cid, parseIsoMillis(winner.chapter.updatedAt))) continue
+            val effChapUpdatedAt = bumpedChapTs ?: winner.chapter.updatedAt
+            if (isDeleted(cid, parseIsoMillis(effChapUpdatedAt))) continue
 
-            val rawPages = (pagesByChapter[cid] ?: emptyList())
+            val basePages = (pagesByChapter[cid] ?: emptyList())
                 .sortedBy { it.first }
                 .map { it.second }
-            val chapPages = normalizeChapterPages(rawPages)
+            val conflictPages = (conflictCopiesByChapter[cid] ?: emptyList()).filter { cp ->
+                val sig = pageContentSignature(cp)
+                basePages.none { bp -> pageContentSignature(bp) == sig }
+            }
+            val chapPages = normalizeChapterPages(basePages + conflictPages)
 
-            val cleanChap = winner.chapter.copy(dirty = false, pages = chapPages)
+            val cleanChap = winner.chapter.copy(
+                updatedAt = effChapUpdatedAt,
+                dirty = preserveLocalDirty && winnerFromLocal && winner.chapter.dirty,
+                pages = chapPages
+            )
             when (winner.loc) {
                 ChapLoc.ACTIVE -> activeChaps.add(winner.order to cleanChap)
                 ChapLoc.ARCHIVED -> archivedChaps.add(winner.order to cleanChap)
@@ -133,16 +246,17 @@ object NotariumMerger {
             }
         }
 
-        val mergedTheme = if (parseIsoMillis(local.updatedAt) >= parseIsoMillis(remote.updatedAt)) {
-            local.theme
-        } else {
-            remote.theme
+        val mergedTheme = when {
+            local.themeDirty -> local.theme
+            parseIsoMillis(local.updatedAt) >= parseIsoMillis(remote.updatedAt) -> local.theme
+            else -> remote.theme
         }
 
         return NotariumData(
             schemaVersion = 1,
             updatedAt = Instant.now().toString(),
             theme = mergedTheme,
+            themeDirty = preserveLocalDirty && local.themeDirty,
             chapters = activeChaps.sortedBy { it.first }.mapIndexed { i, p -> p.second.copy(order = i) },
             archivedChapters = archivedChaps.sortedBy { it.first }.mapIndexed { i, p -> p.second.copy(order = i) },
             archivedPages = archivedPages.sortedBy { it.first }.map { it.second },
@@ -180,6 +294,7 @@ object NotariumMerger {
             }
         )
         return data.copy(
+            themeDirty = false,
             chapters = data.chapters.mapIndexed { i, c -> cleanChap(c).copy(order = i) },
             archivedChapters = data.archivedChapters.mapIndexed { i, c -> cleanChap(c).copy(order = i) },
             trashedChapters = data.trashedChapters.mapIndexed { i, c -> cleanChap(c).copy(order = i) },

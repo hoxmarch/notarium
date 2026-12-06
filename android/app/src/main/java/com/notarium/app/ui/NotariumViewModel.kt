@@ -15,6 +15,7 @@ import com.notarium.app.data.model.PageType
 import com.notarium.app.data.model.SyncStatus
 import com.notarium.app.data.model.TodoItem
 import com.notarium.app.data.model.WrappedPage
+import com.notarium.app.data.sync.NotariumMerger
 import com.notarium.app.data.sync.VaultConfig
 import com.notarium.app.data.sync.VaultCredentials
 import kotlinx.coroutines.Job
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 data class NotariumUiState(
     val isLoaded: Boolean = false,
@@ -66,6 +68,9 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
     private val _uiState = MutableStateFlow(NotariumUiState())
     val uiState: StateFlow<NotariumUiState> = _uiState.asStateFlow()
 
+    private val localEditVersion = AtomicLong(0L)
+    private var isSyncing: Boolean = false
+    private var followUpSyncNeeded: Boolean = false
     private var debounceSyncJob: Job? = null
 
     init {
@@ -108,18 +113,25 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
         transform: (NotariumData) -> NotariumData,
         afterState: (NotariumUiState) -> NotariumUiState = { it }
     ) {
-        val current = _uiState.value
-        val updated = transform(current.data).copy(updatedAt = nowIso())
-        val next = afterState(current.copy(data = updated))
-        _uiState.value = next
-
-        viewModelScope.launch {
-            repository.saveLocal(updated)
+        localEditVersion.incrementAndGet()
+        var persistedData: NotariumData? = null
+        _uiState.update { current ->
+            val updated = transform(current.data).copy(updatedAt = nowIso())
+            persistedData = updated
+            afterState(current.copy(data = updated))
+        }
+        persistedData?.let { toSave ->
+            viewModelScope.launch {
+                repository.saveLocal(toSave)
+            }
+        }
+        if (isSyncing) {
+            followUpSyncNeeded = true
         }
         scheduleSync()
     }
 
-    private fun scheduleSync() {
+    private fun scheduleSync(delayMs: Long = 1500L) {
         val provider = repository.vaultProvider
         if (!provider.isOnline() || !provider.isAuthenticated()) {
             _uiState.update {
@@ -137,64 +149,115 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
 
         debounceSyncJob?.cancel()
         debounceSyncJob = viewModelScope.launch {
-            delay(1500L)
+            delay(delayMs)
             syncNow()
         }
     }
 
-    fun syncNow(rollbackOnFailure: Boolean = false) {
+    fun syncNow(rollbackOnFailure: Boolean = false, manual: Boolean = false) {
         viewModelScope.launch {
-            val current = _uiState.value
             val provider = repository.vaultProvider
             if (!provider.isOnline() || !provider.isAuthenticated()) {
+                val offlineMsg = if (!provider.isOnline()) {
+                    "Offline režim – čeká se na připojení."
+                } else {
+                    "Připojte šifrovaný GitHub trezor v Nastavení."
+                }
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.OFFLINE,
-                        syncMessage = if (!provider.isOnline()) "Offline režim – čeká se na připojení." else "Připojte šifrovaný GitHub trezor."
+                        syncMessage = offlineMsg,
+                        feedbackMessage = if (manual) offlineMsg else it.feedbackMessage
                     )
                 }
                 return@launch
             }
 
-            _uiState.update { it.copy(syncStatus = SyncStatus.SYNCING, syncMessage = "Stahuji, dešifruji a synchronizuji s GitHub trezorem...") }
-            val result = repository.sync(current.data, current.cloudInitialized)
-            result.fold(
-                onSuccess = { merged ->
-                    _uiState.update { st ->
-                        val activeChapId = st.activeChapterId?.takeIf { id -> merged.chapters.any { it.id == id } }
-                            ?: merged.chapters.firstOrNull()?.id
-                        val activeChap = merged.chapters.firstOrNull { it.id == activeChapId }
-                        val activePageId = st.activePageId?.takeIf { id -> activeChap?.pages?.any { it.id == id } == true }
-                            ?: activeChap?.pages?.firstOrNull()?.id
-                        st.copy(
-                            data = merged,
-                            activeChapterId = activeChapId,
-                            activePageId = activePageId,
-                            cloudInitialized = true,
-                            vaultConnected = true,
-                            syncStatus = SyncStatus.SYNCED,
-                            syncMessage = "Zašifrováno a uloženo v trezoru (${st.vaultRepo})"
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    val errMsg = err.message ?: ""
-                    if (rollbackOnFailure) {
-                        repository.clearVaultCredentials()
-                    }
-                    _uiState.update {
-                        it.copy(
-                            vaultConnected = if (rollbackOnFailure) false else it.vaultConnected,
-                            syncStatus = SyncStatus.OFFLINE,
-                            syncMessage = if (errMsg.isNotBlank() && errMsg != "OFFLINE" && errMsg != "OFFLINE_OR_UNAUTH") {
-                                "Chyba synchronizace: $errMsg"
-                            } else {
-                                "Synchronizace se nezdařila – data zůstávají lokálně."
-                            }
-                        )
-                    }
+            if (isSyncing) {
+                if (manual) followUpSyncNeeded = true
+                return@launch
+            }
+
+            isSyncing = true
+            followUpSyncNeeded = false
+            _uiState.update {
+                it.copy(
+                    syncStatus = SyncStatus.SYNCING,
+                    syncMessage = "Stahuji, dešifruji a synchronizuji s GitHub trezorem..."
+                )
+            }
+
+            try {
+                val result = repository.syncLive {
+                    val live = _uiState.value
+                    Triple(live.data, live.cloudInitialized, localEditVersion.get())
                 }
-            )
+                result.fold(
+                    onSuccess = { outcome ->
+                        var dataToPersist: NotariumData? = null
+                        _uiState.update { st ->
+                            // Krok D: Kontrola, zda uživatel provedl další úpravy během odesílání (writeRemoteData)
+                            val editedMidPush = localEditVersion.get() != outcome.mergeVersion
+                            val finalData = if (!editedMidPush) {
+                                outcome.mergedForPush
+                            } else {
+                                // NIKDY nepřepíšeme rozpracované úpravy starším payloadem:
+                                // sloučíme serverová data do ŽIVÉHO stavu se zachováním všech dirty úprav!
+                                followUpSyncNeeded = true
+                                NotariumMerger.merge(st.data, outcome.remoteData, preserveLocalDirty = true)
+                            }
+                            dataToPersist = finalData
+
+                            val activeChapId = st.activeChapterId?.takeIf { id -> finalData.chapters.any { it.id == id } }
+                                ?: finalData.chapters.firstOrNull()?.id
+                            val activeChap = finalData.chapters.firstOrNull { it.id == activeChapId }
+                            val activePageId = st.activePageId?.takeIf { id -> activeChap?.pages?.any { it.id == id } == true }
+                                ?: activeChap?.pages?.firstOrNull()?.id
+
+                            st.copy(
+                                data = finalData,
+                                activeChapterId = activeChapId,
+                                activePageId = activePageId,
+                                cloudInitialized = true,
+                                vaultConnected = true,
+                                syncStatus = if (editedMidPush) SyncStatus.SYNCING else SyncStatus.SYNCED,
+                                syncMessage = if (editedMidPush) {
+                                    "Nové lokální úpravy zachovány – dokončuji synchronizaci..."
+                                } else {
+                                    "Zašifrováno a uloženo v trezoru (${st.vaultRepo})"
+                                },
+                                feedbackMessage = if (manual && !editedMidPush) "Synchronizováno s trezorem." else st.feedbackMessage
+                            )
+                        }
+                        dataToPersist?.let { repository.saveLocal(it) }
+                    },
+                    onFailure = { err ->
+                        val errMsg = err.message ?: ""
+                        if (rollbackOnFailure) {
+                            repository.clearVaultCredentials()
+                        }
+                        val uiMsg = if (errMsg.isNotBlank() && errMsg != "OFFLINE" && errMsg != "OFFLINE_OR_UNAUTH") {
+                            "Chyba synchronizace: $errMsg"
+                        } else {
+                            "Synchronizace se nezdařila – data zůstávají lokálně."
+                        }
+                        _uiState.update {
+                            it.copy(
+                                vaultConnected = if (rollbackOnFailure) false else it.vaultConnected,
+                                syncStatus = SyncStatus.OFFLINE,
+                                syncMessage = uiMsg,
+                                feedbackMessage = if (manual) uiMsg else it.feedbackMessage
+                            )
+                        }
+                    }
+                )
+            } finally {
+                isSyncing = false
+                if (followUpSyncNeeded && provider.isOnline() && provider.isAuthenticated()) {
+                    followUpSyncNeeded = false
+                    scheduleSync(delayMs = 600L)
+                }
+            }
         }
     }
 
@@ -421,6 +484,25 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
                 todos = p.todos.map { t ->
                     if (t.id == todoId) t.copy(text = newText, updatedAt = ts, dirty = true) else t
                 },
+                updatedAt = ts,
+                dirty = true
+            )
+        }
+    }
+
+    fun moveTodo(todoId: String, delta: Int) {
+        val chapId = _uiState.value.activeChapterId ?: return
+        val pageId = _uiState.value.activePageId ?: return
+        val ts = nowIso()
+        updatePage(chapId, pageId, ts) { p ->
+            val list = p.todos.toMutableList()
+            val idx = list.indexOfFirst { it.id == todoId }
+            val target = idx + delta
+            if (idx == -1 || target !in list.indices) return@updatePage p
+            val moved = list.removeAt(idx)
+            list.add(target, moved)
+            p.copy(
+                todos = list.mapIndexed { i, t -> t.copy(order = i, updatedAt = ts, dirty = true) },
                 updatedAt = ts,
                 dirty = true
             )
@@ -686,7 +768,7 @@ class NotariumViewModel(application: Application) : AndroidViewModel(application
 
     // --- Nastavení: Téma, Zvětšení, Sync, Export, Import, Reset ---
     fun selectTheme(mode: NotariumThemeMode) {
-        updateData(transform = { it.copy(theme = mode) })
+        updateData(transform = { it.copy(theme = mode, themeDirty = true) })
     }
 
     fun setUiScale(scale: Float) {

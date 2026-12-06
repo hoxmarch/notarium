@@ -61,6 +61,7 @@ class NotariumE2ETest {
         composeRule.onNodeWithTag("mode_todo_btn").performClick()
         composeRule.onNodeWithTag("new_todo_input").performTextInput("Třetí úkol")
         composeRule.onNodeWithTag("new_todo_input").performImeAction()
+        composeRule.onNodeWithTag("todo_up_Třetí úkol").performClick()
         composeRule.onNodeWithTag("todo_checkbox_Třetí úkol").performClick()
 
         // 4. Kontextové menu stránky -> Zkopírovat do vybrané kapitoly
@@ -81,14 +82,16 @@ class NotariumE2ETest {
         }
         composeRule.onNodeWithText("Přesunout do archivu").performClick()
 
-        // 6. Změna tématu, Zvětšení a ověření Google Drive UI (bez Mock Drive a bez Resetu)
+        // 6. Změna tématu přes ComboBox, Zvětšení, verze a ověření GitHub trezoru (bez Mock Drive a bez Resetu)
         composeRule.onNodeWithTag("nav_settings").performClick()
-        composeRule.onNodeWithTag("theme_sage").performClick()
+        composeRule.onNodeWithTag("theme_dropdown").performClick()
+        composeRule.onNodeWithTag("theme_ocean").performClick()
         composeRule.onNodeWithTag("zoom_reset_btn").performScrollTo().performClick()
         composeRule.onNodeWithTag("zoom_plus_btn").performScrollTo().performClick()
         composeRule.onNodeWithText("105 %").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("vault_save_connect_btn").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_version_text").performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Mock Drive").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Google Drive").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Obnovit výchozí ukázková data").fetchSemanticsNodes().isEmpty())

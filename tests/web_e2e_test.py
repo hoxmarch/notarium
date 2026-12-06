@@ -280,7 +280,21 @@ def run_tests():
 
         icon_href = cdp.eval_js("return document.querySelector('link[rel=icon]').href;")
         assert icon_href.startswith("data:image/png;base64,"), "Favicon není PNG data URI z Notarium.png"
-        print(f"[PASS] 1. Start aplikace ({load_ms} ms), PWA soubory, cloud-first zámek a ochrana zálohy")
+
+        # Ověřit viditelné verzování a ochranu proti autofill / password manageru (0 input[type=password])
+        version_text = cdp.eval_js("return document.getElementById('appVersionBadge')?.textContent?.trim();")
+        assert version_text == "v1.1.0" and cdp.eval_js("return window.__NOTARIUM__.version;") == "1.1.0", f"Chybí viditelná verze v1.1.0: {version_text}"
+        pwd_inputs = cdp.eval_js("return document.querySelectorAll('input[type=\"password\"]').length;")
+        assert pwd_inputs == 0, f"V DOM nesmí být žádný input[type=password], nalezeno: {pwd_inputs}"
+        autofill_ok = cdp.eval_js("""
+            const ids = ['pageTitleInput', 'plainTextEditor', 'newTodoInput', 'newChapterInput'];
+            return ids.every(id => {
+                const el = document.getElementById(id);
+                return el && el.getAttribute('autocomplete') === 'off' && el.getAttribute('data-lpignore') === 'true';
+            });
+        """)
+        assert autofill_ok, "Chybí anti-autofill atributy na editačních polích!"
+        print(f"[PASS] 1. Start aplikace ({load_ms} ms), verze {version_text}, anti-autofill (0 password inputů), PWA a cloud-first zámek")
 
         # Odemknout lokální start bez zálohy (uživatelské potvrzení)
         cdp.eval_js("""
@@ -371,7 +385,20 @@ def run_tests():
         cdp.eval_js("document.querySelectorAll('#todoItemsList .todo-checkbox')[2].click();")
         is_checked = cdp.eval_js("return document.querySelectorAll('#todoItemsList .todo-checkbox')[2].classList.contains('checked');")
         assert is_checked, "Odškrtnutí To-Do položky selhalo"
-        print("[PASS] 3. Stránky: vytvoření, řazení, čistý text -> To-Do, přidání Enterem, odškrtnutí")
+
+        # Ověřit anti-autofill na To-Do položkách a přesun položek nahoru / dolů
+        todo_autofill_ok = cdp.eval_js("""
+            const inputs = Array.from(document.querySelectorAll('#todoItemsList .todo-text-input'));
+            return inputs.length === 3 && inputs.every(el => el.getAttribute('autocomplete') === 'off' && el.getAttribute('data-lpignore') === 'true');
+        """)
+        assert todo_autofill_ok, "To-Do textová pole nemají anti-autofill atributy"
+        cdp.eval_js("document.querySelectorAll('#todoItemsList .todo-row')[2].querySelector('[data-action=\"move-todo-up\"]').click();")
+        todo_after_up = cdp.eval_js("return Array.from(document.querySelectorAll('#todoItemsList .todo-text-input')).map(i => i.value);")
+        assert todo_after_up == ["Koupit kávu", "Ověřit synchronizaci", "Napsat testy"], f"Přesun To-Do nahoru selhal: {todo_after_up}"
+        cdp.eval_js("document.querySelectorAll('#todoItemsList .todo-row')[0].querySelector('[data-action=\"move-todo-down\"]').click();")
+        todo_after_down = cdp.eval_js("return Array.from(document.querySelectorAll('#todoItemsList .todo-text-input')).map(i => i.value);")
+        assert todo_after_down == ["Ověřit synchronizaci", "Koupit kávu", "Napsat testy"], f"Přesun To-Do dolů selhal: {todo_after_down}"
+        print("[PASS] 3. Stránky: vytvoření, řazení, Pin up, čistý text -> To-Do, přidání Enterem, odškrtnutí a přesun To-Do ↑/↓")
 
         # 4. Zkopírovat stránku do jiné kapitoly (Projekt Alfa)
         cdp.eval_js("document.getElementById('copyPageBtn').click();")
@@ -427,13 +454,23 @@ def run_tests():
         assert "Koš je prázdný" in trash_empty, f"Vysypání koše selhalo: {trash_empty}"
         print("[PASS] 5. Archiv, Koš, Vrátit poznámku, Smazat poznámku i Vysypat koš")
 
-        # 6. Přepínání barevných témat + Export/Import JSON
+        # 6. Přepínání všech 8 barevných témat přes ComboBox + verze v Nastavení + Export/Import JSON
         cdp.eval_js("document.getElementById('navSettingsBtn').click();")
-        for theme_name in ("sage", "peach", "cocoa", "default"):
-            cdp.eval_js(f"document.querySelector('[data-theme-option=\"{theme_name}\"]').click();")
+        settings_ver = cdp.eval_js("return document.getElementById('settingsVersionLabel')?.textContent || '';")
+        assert "v1.1.0" in settings_ver, f"V Nastavení chybí verze v1.1.0: {settings_ver}"
+        for theme_name in ("sage", "peach", "cocoa", "ocean", "lavender", "midnight", "emerald", "default"):
+            cdp.eval_js(f"""
+                const sel = document.getElementById('themeSelect');
+                sel.value = {json.dumps(theme_name)};
+                sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+            """)
             attr = cdp.eval_js("return document.documentElement.getAttribute('data-theme') || 'default';")
-            assert attr == theme_name, f"Téma {theme_name} nebylo aplikováno: {attr}"
-        cdp.eval_js("document.querySelector('[data-theme-option=\"sage\"]').click();")
+            assert attr == theme_name, f"Téma {theme_name} nebylo aplikováno přes ComboBox: {attr}"
+        cdp.eval_js("""
+            const sel = document.getElementById('themeSelect');
+            sel.value = 'ocean';
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        """)
 
         cdp.eval_js("document.getElementById('exportJsonBtn').click();")
         exp_fb = cdp.eval_js("return document.getElementById('exportFeedback').textContent;")
@@ -483,7 +520,7 @@ def run_tests():
         imported_chap = cdp.eval_js("return document.getElementById('chapterList').textContent;")
         assert "Importovaná kapitola" in imported_chap, "Importovaná kapitola se nezobrazila"
         assert cdp.eval_js("return document.documentElement.getAttribute('data-theme');") == "peach"
-        print("[PASS] 6. Přepínání všech 4 témat a Export / Import JSON")
+        print("[PASS] 6. Přepínání všech 8 barevných témat přes ComboBox, verze v Nastavení a Export / Import JSON")
 
         # 7. Ověření absence Resetu / Mock Drive / Google Drive, přítomnosti GitHub Vault E2EE a offline perzistence (IndexedDB)
         assert cdp.eval_js("return document.getElementById('resetDemoBtn') === null;"), "Tlačítko Reset nebylo odstraněno"
@@ -623,6 +660,116 @@ def run_tests():
         """)
         assert restored_pin_ok, "Připnutá poznámka (Pin up) se nesynchronizovala přes E2EE trezor!"
         print("[PASS] 8. E2EE GitHub trezor (AES-256-GCM), Pin up sync, trvalé přihlášení, odmítnutí chybného hesla a obnova")
+
+        # 9. Bullet-proof sync: editace poznámky BĚHEM probíhající synchronizace (GET i PUT) + ochrana konfliktu bez ztráty dat
+        # 9a) Unit ověření dirty-local vs novější remote -> lokální dirty vyhraje a serverová verze se uloží jako konfliktní kopie
+        conflict_ok = cdp.eval_js("""
+            const localDirty = {
+                schemaVersion: 1,
+                updatedAt: '2026-12-01T10:00:00.000Z',
+                theme: 'ocean',
+                themeDirty: true,
+                chapters: [{
+                    id: 'chap-c',
+                    title: 'Konfliktní kapitola',
+                    order: 0,
+                    updatedAt: '2026-12-01T10:00:00.000Z',
+                    dirty: true,
+                    pages: [{
+                        id: 'page-c',
+                        title: 'Poznámka',
+                        type: 'text',
+                        content: 'Moje lokální rozpracované změny',
+                        todos: [],
+                        order: 0,
+                        pinned: false,
+                        updatedAt: '2026-12-01T10:00:00.000Z',
+                        dirty: true
+                    }]
+                }],
+                archivedChapters: [], archivedPages: [], trashedChapters: [], trashedPages: [], deletedIds: []
+            };
+            const newerRemote = {
+                schemaVersion: 1,
+                updatedAt: '2026-12-01T12:00:00.000Z',
+                theme: 'cocoa',
+                chapters: [{
+                    id: 'chap-c',
+                    title: 'Konfliktní kapitola',
+                    order: 0,
+                    updatedAt: '2026-12-01T12:00:00.000Z',
+                    dirty: false,
+                    pages: [{
+                        id: 'page-c',
+                        title: 'Poznámka',
+                        type: 'text',
+                        content: 'Novější změna z druhého zařízení',
+                        todos: [],
+                        order: 0,
+                        pinned: false,
+                        updatedAt: '2026-12-01T12:00:00.000Z',
+                        dirty: false
+                    }]
+                }],
+                archivedChapters: [], archivedPages: [], trashedChapters: [], trashedPages: [], deletedIds: []
+            };
+            const merged = window.__NOTARIUM__.mergeNotariumData(localDirty, newerRemote);
+            const pages = merged.chapters[0].pages;
+            const mainPage = pages.find(p => p.id === 'page-c');
+            const conflictCopy = pages.find(p => p.title.includes('(konflikt ze serveru)'));
+            return merged.theme === 'ocean'
+                && mainPage?.content === 'Moje lokální rozpracované změny'
+                && conflictCopy?.content === 'Novější změna z druhého zařízení';
+        """)
+        assert conflict_ok, "Dirty-local ochrana s konfliktní kopií ze serveru selhala!"
+
+        # 9b) Živý race-condition test: editace během zpožděného GET (readRemote) i během zpožděného PUT (writeRemote)
+        cdp.eval_js("""
+            const origFetch = window.fetch.bind(window);
+            window.__syncFetchLog = [];
+            window.fetch = async (url, opts) => {
+                const method = (opts?.method || 'GET').toUpperCase();
+                window.__syncFetchLog.push(method);
+                if (window.__syncFetchLog.length <= 2) {
+                    await new Promise(r => setTimeout(r, 450));
+                }
+                return origFetch(url, opts);
+            };
+            // Otevřít první kapitolu a poznámku
+            document.querySelector('#chapterList .chapter-item').click();
+            // Spustit synchronizaci na pozadí (nebude dokončena dříve než za ~900 ms)
+            window.__midSyncPromise = window.__NOTARIUM__.performSync();
+        """)
+        time.sleep(0.15)
+        # Edit během GET (readRemote)
+        cdp.eval_js("""
+            const ta = document.getElementById('plainTextEditor');
+            ta.focus();
+            ta.value = 'Text napsaný během GET synchronizace';
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+        """)
+        time.sleep(0.50)
+        # Edit během PUT (writeRemote)
+        cdp.eval_js("""
+            const ta = document.getElementById('plainTextEditor');
+            ta.focus();
+            ta.value = 'Text napsaný během GET synchronizace + dodatek během PUT!';
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+        """)
+        # Počkat na dokončení úvodního syncu i automatického navazujícího syncu
+        wait_for(
+            lambda: cdp.eval_js("return window.__NOTARIUM__.getSyncStatus() === 'synced' && !window.__NOTARIUM__.hasDirtyChanges();"),
+            timeout=10.0,
+            msg="Navazující synchronizace po úpravách během syncu se nedokončila",
+        )
+        surviving_text = cdp.eval_js("""
+            const st = window.__NOTARIUM__.getState();
+            const c = st.chapters.find(x => x.id === st.activeChapterId);
+            const p = c?.pages.find(x => x.id === st.activePageId);
+            return p?.content || '';
+        """)
+        assert surviving_text == "Text napsaný během GET synchronizace + dodatek během PUT!", f"Úpravy během synchronizace byly přepsány! Aktuální text: {surviving_text!r}"
+        print("[PASS] 9. Bullet-proof synchronizace: úpravy během GET i PUT přežily 100 % + ochrana konfliktu bez ztráty dat")
         print("\nVŠECHNY WEBOVÉ E2E TESTY PROŠLY ÚSPĚŠNĚ!")
 
     finally:

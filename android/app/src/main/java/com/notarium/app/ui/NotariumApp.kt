@@ -62,14 +62,19 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -80,6 +85,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,6 +118,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notarium.app.R
 import com.notarium.app.data.model.AppScreen
+import com.notarium.app.data.model.AppVersionInfo
 import com.notarium.app.data.model.Chapter
 import com.notarium.app.data.model.NotariumThemeMode
 import com.notarium.app.data.model.Page
@@ -279,12 +288,15 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                                 onConfirm = { viewModel.unlockWithoutCloud() }
                             )
                         },
+                        onRefresh = { viewModel.syncNow(manual = true) },
                         onChapterClick = { viewModel.openChapter(it) },
                         onChapterMenuClick = { sheetTarget = SheetTarget.ChapterMenu(it) }
                     )
 
                     AppScreen.PAGES -> PagesScreen(
                         chapter = uiState.activeChapter,
+                        isRefreshing = uiState.syncStatus == SyncStatus.SYNCING,
+                        onRefresh = { viewModel.syncNow(manual = true) },
                         onPageClick = { viewModel.openPage(it) },
                         onPageMenuClick = { cid, pid -> sheetTarget = SheetTarget.PageMenu(cid, pid) }
                     )
@@ -298,12 +310,15 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                         onAddTodo = { viewModel.addTodoToActivePage(it) },
                         onToggleTodo = { viewModel.toggleTodo(it) },
                         onTodoTextChange = { id, text -> viewModel.updateTodoText(id, text) },
+                        onMoveTodo = { id, delta -> viewModel.moveTodo(id, delta) },
                         onDeleteTodo = { viewModel.deleteTodo(it) }
                     )
 
                     AppScreen.ARCHIVE -> ArchiveScreen(
                         archivedChapters = uiState.data.archivedChapters,
                         archivedPages = uiState.data.archivedPages,
+                        isRefreshing = uiState.syncStatus == SyncStatus.SYNCING,
+                        onRefresh = { viewModel.syncNow(manual = true) },
                         onRestoreChapter = { viewModel.restoreArchivedChapter(it) },
                         onTrashChapter = { viewModel.moveArchivedChapterToTrash(it) },
                         onRestorePage = { viewModel.restoreArchivedPage(it) },
@@ -313,6 +328,8 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                     AppScreen.TRASH -> TrashScreen(
                         trashedChapters = uiState.data.trashedChapters,
                         trashedPages = uiState.data.trashedPages,
+                        isRefreshing = uiState.syncStatus == SyncStatus.SYNCING,
+                        onRefresh = { viewModel.syncNow(manual = true) },
                         onRestoreChapter = { viewModel.restoreTrashedChapter(it) },
                         onDeleteChapter = { chap ->
                             confirmState = ConfirmState(
@@ -347,7 +364,7 @@ fun NotariumApp(viewModel: NotariumViewModel) {
                             viewModel.connectVault(repo, token, passphrase, rollbackOnFailure = false)
                         },
                         onDisconnectVault = { viewModel.disconnectVault() },
-                        onSyncNow = { viewModel.syncNow() },
+                        onSyncNow = { viewModel.syncNow(manual = true) },
                         onExportJson = {
                             val fileName = "notarium-zaloha-${LocalDate.now()}.json"
                             exportLauncher.launch(fileName)
@@ -690,15 +707,34 @@ private fun NotariumTopBar(
                             modifier = Modifier.testTag("top_bar_subtitle")
                         )
                     }
-                    Text(
-                        text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("top_bar_title")
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .testTag("top_bar_title")
+                        )
+                        if (uiState.screen == AppScreen.CHAPTERS) {
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "v${AppVersionInfo.NAME}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textMuted,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.cream)
+                                    .border(1.dp, palette.sand, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    .testTag("app_version_badge")
+                            )
+                        }
+                    }
                 }
             }
 
@@ -812,6 +848,36 @@ private fun NotariumBottomBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotariumPullToRefresh(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalNotariumPalette.current
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state,
+                isRefreshing = isRefreshing,
+                containerColor = palette.surface,
+                color = palette.accent,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("pull_to_refresh_box")
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun ChaptersScreen(
     chapters: List<Chapter>,
@@ -826,6 +892,7 @@ private fun ChaptersScreen(
     onCreateChapter: () -> Unit,
     onConnectVault: (String, String, String) -> Unit,
     onStartWithoutCloud: () -> Unit,
+    onRefresh: () -> Unit,
     onChapterClick: (String) -> Unit,
     onChapterMenuClick: (String) -> Unit
 ) {
@@ -932,21 +999,25 @@ private fun ChaptersScreen(
         return
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
+    NotariumPullToRefresh(
+        isRefreshing = syncStatus == SyncStatus.SYNCING,
+        onRefresh = onRefresh
     ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "VAŠE KAPITOLY",
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "VAŠE KAPITOLY",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
@@ -1100,11 +1171,14 @@ private fun ChaptersScreen(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun PagesScreen(
     chapter: Chapter?,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onPageClick: (String) -> Unit,
     onPageMenuClick: (String, String) -> Unit
 ) {
@@ -1116,11 +1190,15 @@ private fun PagesScreen(
         return
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
+    NotariumPullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh
     ) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
         item {
             Row(
                 modifier = Modifier
@@ -1237,6 +1315,7 @@ private fun PagesScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1249,6 +1328,7 @@ private fun EditorScreen(
     onAddTodo: (String) -> Unit,
     onToggleTodo: (String) -> Unit,
     onTodoTextChange: (String, String) -> Unit,
+    onMoveTodo: (String, Int) -> Unit,
     onDeleteTodo: (String) -> Unit
 ) {
     val palette = LocalNotariumPalette.current
@@ -1390,7 +1470,7 @@ private fun EditorScreen(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                page.todos.forEach { todo ->
+                page.todos.forEachIndexed { index, todo ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
@@ -1427,8 +1507,36 @@ private fun EditorScreen(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
+                            onClick = { onMoveTodo(todo.id, -1) },
+                            enabled = index > 0,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("todo_up_${todo.text}")
+                        ) {
+                            Icon(
+                                Icons.Default.ArrowUpward,
+                                contentDescription = "Posunout nahoru",
+                                tint = if (index > 0) palette.textMuted else palette.textMuted.copy(alpha = 0.25f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMoveTodo(todo.id, 1) },
+                            enabled = index < page.todos.lastIndex,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("todo_down_${todo.text}")
+                        ) {
+                            Icon(
+                                Icons.Default.ArrowDownward,
+                                contentDescription = "Posunout dolů",
+                                tint = if (index < page.todos.lastIndex) palette.textMuted else palette.textMuted.copy(alpha = 0.25f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        IconButton(
                             onClick = { onDeleteTodo(todo.id) },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(28.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Odstranit", tint = palette.textMuted, modifier = Modifier.size(16.dp))
                         }
@@ -1536,51 +1644,58 @@ private fun ModeChip(
 private fun ArchiveScreen(
     archivedChapters: List<Chapter>,
     archivedPages: List<WrappedPage>,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onRestoreChapter: (String) -> Unit,
     onTrashChapter: (String) -> Unit,
     onRestorePage: (String) -> Unit,
     onTrashPage: (String) -> Unit
 ) {
     val palette = LocalNotariumPalette.current
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
+    NotariumPullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh
     ) {
-        item {
-            Text(
-                "Archivované kapitoly a stránky. Můžete je kdykoliv obnovit zpět.",
-                fontSize = 12.sp,
-                color = palette.textMuted,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
-        if (archivedChapters.isEmpty() && archivedPages.isEmpty()) {
-            item { EmptyBox("Archiv je prázdný.") }
-        }
-        items(archivedChapters, key = { "ac_${it.id}" }) { chap ->
-            ArchiveTrashCard(
-                badgeText = "KAPITOLA",
-                badgeAccent = true,
-                title = chap.title,
-                primaryLabel = "Obnovit",
-                secondaryLabel = "Do koše",
-                secondaryDanger = false,
-                onPrimary = { onRestoreChapter(chap.id) },
-                onSecondary = { onTrashChapter(chap.id) }
-            )
-        }
-        items(archivedPages, key = { "ap_${it.id}" }) { entry ->
-            ArchiveTrashCard(
-                badgeText = "STRÁNKA · ${entry.originalChapterTitle}",
-                badgeAccent = false,
-                title = entry.page.title.ifBlank { "Bez názvu" },
-                primaryLabel = "Obnovit",
-                secondaryLabel = "Do koše",
-                secondaryDanger = false,
-                onPrimary = { onRestorePage(entry.id) },
-                onSecondary = { onTrashPage(entry.id) }
-            )
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Text(
+                    "Archivované kapitoly a stránky. Můžete je kdykoliv obnovit zpět.",
+                    fontSize = 12.sp,
+                    color = palette.textMuted,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+            if (archivedChapters.isEmpty() && archivedPages.isEmpty()) {
+                item { EmptyBox("Archiv je prázdný.") }
+            }
+            items(archivedChapters, key = { "ac_${it.id}" }) { chap ->
+                ArchiveTrashCard(
+                    badgeText = "KAPITOLA",
+                    badgeAccent = true,
+                    title = chap.title,
+                    primaryLabel = "Obnovit",
+                    secondaryLabel = "Do koše",
+                    secondaryDanger = false,
+                    onPrimary = { onRestoreChapter(chap.id) },
+                    onSecondary = { onTrashChapter(chap.id) }
+                )
+            }
+            items(archivedPages, key = { "ap_${it.id}" }) { entry ->
+                ArchiveTrashCard(
+                    badgeText = "STRÁNKA · ${entry.originalChapterTitle}",
+                    badgeAccent = false,
+                    title = entry.page.title.ifBlank { "Bez názvu" },
+                    primaryLabel = "Obnovit",
+                    secondaryLabel = "Do koše",
+                    secondaryDanger = false,
+                    onPrimary = { onRestorePage(entry.id) },
+                    onSecondary = { onTrashPage(entry.id) }
+                )
+            }
         }
     }
 }
@@ -1589,6 +1704,8 @@ private fun ArchiveScreen(
 private fun TrashScreen(
     trashedChapters: List<Chapter>,
     trashedPages: List<WrappedPage>,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onRestoreChapter: (String) -> Unit,
     onDeleteChapter: (Chapter) -> Unit,
     onRestorePage: (String) -> Unit,
@@ -1598,58 +1715,63 @@ private fun TrashScreen(
     val palette = LocalNotariumPalette.current
     val hasItems = trashedChapters.isNotEmpty() || trashedPages.isNotEmpty()
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
+    NotariumPullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Smazané položky", fontSize = 12.sp, color = palette.textMuted)
-                TextButton(
-                    onClick = onEmptyTrash,
-                    enabled = hasItems,
-                    modifier = Modifier.testTag("empty_trash_btn")
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "Vysypat koš",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (hasItems) palette.danger else palette.textMuted
-                    )
+                    Text("Smazané položky", fontSize = 12.sp, color = palette.textMuted)
+                    TextButton(
+                        onClick = onEmptyTrash,
+                        enabled = hasItems,
+                        modifier = Modifier.testTag("empty_trash_btn")
+                    ) {
+                        Text(
+                            "Vysypat koš",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (hasItems) palette.danger else palette.textMuted
+                        )
+                    }
                 }
             }
-        }
-        if (!hasItems) {
-            item { EmptyBox("Koš je prázdný.") }
-        }
-        items(trashedChapters, key = { "tc_${it.id}" }) { chap ->
-            ArchiveTrashCard(
-                badgeText = "KAPITOLA",
-                badgeAccent = true,
-                title = chap.title,
-                primaryLabel = "Vrátit poznámku",
-                secondaryLabel = "Smazat poznámku",
-                secondaryDanger = true,
-                onPrimary = { onRestoreChapter(chap.id) },
-                onSecondary = { onDeleteChapter(chap) }
-            )
-        }
-        items(trashedPages, key = { "tp_${it.id}" }) { entry ->
-            ArchiveTrashCard(
-                badgeText = "STRÁNKA",
-                badgeAccent = false,
-                title = entry.page.title.ifBlank { "Bez názvu" },
-                primaryLabel = "Vrátit poznámku",
-                secondaryLabel = "Smazat poznámku",
-                secondaryDanger = true,
-                onPrimary = { onRestorePage(entry.id) },
-                onSecondary = { onDeletePage(entry) }
-            )
+            if (!hasItems) {
+                item { EmptyBox("Koš je prázdný.") }
+            }
+            items(trashedChapters, key = { "tc_${it.id}" }) { chap ->
+                ArchiveTrashCard(
+                    badgeText = "KAPITOLA",
+                    badgeAccent = true,
+                    title = chap.title,
+                    primaryLabel = "Vrátit poznámku",
+                    secondaryLabel = "Smazat poznámku",
+                    secondaryDanger = true,
+                    onPrimary = { onRestoreChapter(chap.id) },
+                    onSecondary = { onDeleteChapter(chap) }
+                )
+            }
+            items(trashedPages, key = { "tp_${it.id}" }) { entry ->
+                ArchiveTrashCard(
+                    badgeText = "STRÁNKA",
+                    badgeAccent = false,
+                    title = entry.page.title.ifBlank { "Bez názvu" },
+                    primaryLabel = "Vrátit poznámku",
+                    secondaryLabel = "Smazat poznámku",
+                    secondaryDanger = true,
+                    onPrimary = { onRestorePage(entry.id) },
+                    onSecondary = { onDeletePage(entry) }
+                )
+            }
         }
     }
 }
@@ -1714,6 +1836,7 @@ private fun ArchiveTrashCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(
     uiState: NotariumUiState,
@@ -1727,6 +1850,7 @@ private fun SettingsScreen(
     onImportJson: () -> Unit
 ) {
     val palette = LocalNotariumPalette.current
+    var themeMenuExpanded by remember { mutableStateOf(false) }
     var sliderScale by remember(uiState.uiScale) { mutableFloatStateOf(uiState.uiScale) }
     val scalePercent = (sliderScale * 100f).roundToInt()
     var repoInput by remember(uiState.vaultRepo) { mutableStateOf(uiState.vaultRepo.ifBlank { VaultConfig.DEFAULT_REPO }) }
@@ -1740,53 +1864,99 @@ private fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Barevné téma
+        // 1. Barevné téma (ComboBox)
         SettingsSectionCard(
             title = "Barevné téma",
-            subtitle = "Pastelová paleta pro pohodlné psaní"
+            subtitle = "Vyberte si pastelové nebo moderní barevné schéma"
         ) {
-            val themes = NotariumThemeMode.entries
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                themes.chunked(2).forEach { rowItems ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        rowItems.forEach { mode ->
-                            val p = paletteFor(mode)
-                            val selected = uiState.data.theme == mode
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.surface,
-                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) palette.accent else palette.sand),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onSelectTheme(mode) }
-                                    .testTag("theme_${mode.wireValue}")
-                            ) {
+            val activeTheme = uiState.data.theme
+            val activePalette = paletteFor(activeTheme)
+            ExposedDropdownMenuBox(
+                expanded = themeMenuExpanded,
+                onExpandedChange = { themeMenuExpanded = !themeMenuExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = activeTheme.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    leadingIcon = {
+                        Row(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .border(1.dp, Color.Black.copy(alpha = 0.14f), CircleShape)
+                        ) {
+                            Box(Modifier.weight(1f).fillMaxHeight().background(activePalette.cream))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(activePalette.accent))
+                        }
+                    },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = themeMenuExpanded)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedBorderColor = palette.accent,
+                        unfocusedBorderColor = palette.sand,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
+                    ),
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
+                        .testTag("theme_dropdown")
+                )
+
+                ExposedDropdownMenu(
+                    expanded = themeMenuExpanded,
+                    onDismissRequest = { themeMenuExpanded = false },
+                    containerColor = palette.surface
+                ) {
+                    NotariumThemeMode.entries.forEach { mode ->
+                        val p = paletteFor(mode)
+                        val selected = activeTheme == mode
+                        DropdownMenuItem(
+                            text = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(10.dp)
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(22.dp)
                                             .clip(CircleShape)
-                                            .border(1.dp, Color.Black.copy(alpha = 0.12f), CircleShape)
+                                            .border(1.dp, Color.Black.copy(alpha = 0.14f), CircleShape)
                                     ) {
                                         Box(Modifier.weight(1f).fillMaxHeight().background(p.cream))
                                         Box(Modifier.weight(1f).fillMaxHeight().background(p.accent))
                                     }
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(10.dp))
                                     Text(
-                                        mode.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.textPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = mode.label,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) palette.accent else palette.textPrimary,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    if (selected) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = "Vybráno",
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
-                            }
-                        }
+                            },
+                            onClick = {
+                                themeMenuExpanded = false
+                                onSelectTheme(mode)
+                            },
+                            modifier = Modifier.testTag("theme_${mode.wireValue}")
+                        )
                     }
                 }
             }
@@ -2042,6 +2212,20 @@ private fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(it, fontSize = 11.sp, color = palette.success)
             }
+        }
+
+        // 6. Informace o verzi aplikace
+        SettingsSectionCard(
+            title = "O aplikaci",
+            subtitle = "Offline-first poznámky se šifrovanou synchronizací (AES-256-GCM)"
+        ) {
+            Text(
+                text = "Notarium Android v${AppVersionInfo.NAME} (build ${AppVersionInfo.CODE})",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                modifier = Modifier.testTag("settings_version_text")
+            )
         }
     }
 }
